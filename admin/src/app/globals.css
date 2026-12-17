@@ -1,0 +1,92 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-serif: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --color-cobalt: #315BFF;
+  --color-cobalt-dark: #2145DB;
+  --color-cobalt-soft: #EAF0FF;
+  --color-navy: #111827;
+  --color-canvas: #F5F7FB;
+  --color-surface: #FFFFFF;
+  --color-ink: #182033;
+  --color-muted: #778196;
+  --color-border: #E7EAF1;
+
+  --color-violet: #8157E8;
+  --color-teal: #12A594;
+  --color-cyan: #24B8D8;
+  --color-amber: #E8A23B;
+  --color-coral: #F07868;
+  --color-success: #16A36A;
+  --color-warning: #D99524;
+  --color-danger: #DC5555;
+  --color-public-ink: #14141A;
+  --color-public-paper: #F7F4EC;
+  --color-public-crimson: #A50E24;
+  --color-public-vermilion: #D2401E;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: #F5F7FB;
+    color: #182033;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  :focus-visible {
+    outline: 2px solid #315BFF;
+    outline-offset: 2px;
+  }
+}
+
+.admin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+.admin-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.admin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.admin-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 9999px;
+}
+.admin-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #94A3B8;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

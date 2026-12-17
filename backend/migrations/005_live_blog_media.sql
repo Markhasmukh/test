@@ -1,0 +1,2 @@
+ALTER TABLE live_blogs ALTER COLUMN image SET NOT NULL;
+ALTER TABLE live_blogs ALTER COLUMN image_alt SET NOT NULL;

@@ -1,0 +1,33 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 3001",
+    "build": "next build",
+    "start": "next start --port 3001",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "db:migrate": "node scripts/migrate.mjs",
+    "db:seed:categories": "node --experimental-strip-types src/scripts/seed-categories.ts",
+    "db:check:categories": "node --experimental-strip-types src/scripts/seed-categories.ts --check",
+    "db:test:queries": "node --experimental-strip-types --conditions=react-server scripts/test-queries.mjs",
+    "db:test:pages": "node scripts/test-pages.mjs"
+  },
+  "dependencies": {
+    "next": "15.5.31",
+    "pg": "^8.23.1",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/pg": "^8.23.1",
+    "eslint": "9.35.0",
+    "eslint-config-next": "15.5.31",
+    "typescript": "5.9.2"
+  }
+}

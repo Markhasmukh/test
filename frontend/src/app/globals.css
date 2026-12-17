@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: Arial, Helvetica, sans-serif;
+  --font-display: Arial, Helvetica, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-brand-blue: #165dfc;
+  --color-brand-navy: #070c1f;
+  --color-brand-navy-deep: #060b19;
+  --color-brand-coral: #ff6b4a;
+
+  /* Editorial palette: ink lines on warm paper, flat accents (no gradients). */
+  --color-ink: #14141a;
+  --color-paper: #f7f4ec;
+  --color-crimson: #a50e24;
+  --color-vermilion: #d2401e;
+  --color-vermilion-dark: #b3341a;
+
+  /* Light shadow that sits under an ink border. */
+  --shadow-card: 0 6px 14px -8px rgb(20 20 26 / 0.35);
+  --shadow-card-hover: 0 12px 22px -10px rgb(20 20 26 / 0.45);
+
+  /* Homepage motion: Business row slides in a loop, Startups tiles fade in. */
+  --animate-marquee: marquee 36s linear infinite;
+  --animate-tile-in: tile-in 0.6s ease-out;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(calc(-50% - 10px)); }
+  }
+  @keyframes tile-in {
+    from { opacity: 0; transform: scale(0.985); }
+    to { opacity: 1; transform: scale(1); }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  body {
+    background-color: var(--color-paper);
+    color: #14141a;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    color: #0b1220;
+    letter-spacing: -0.025em;
+  }
+}
+
+/* Custom utility for clean horizontal scrollbars on mobile collections */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Article tables: scrollbars appear by themselves when the table is wider
+   (bottom bar) or taller (side bar) than its box. */
+.table-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-ink) #e5e1d6;
+}
+.table-scroll::-webkit-scrollbar {
+  -webkit-appearance: none;
+  height: 8px;
+  width: 8px;
+}
+@media (max-width: 767px) {
+  .table-scroll::-webkit-scrollbar {
+    height: 4px;
+    width: 4px;
+  }
+  .table-scroll::-webkit-scrollbar-thumb {
+    border-width: 0;
+  }
+}
+.table-scroll::-webkit-scrollbar-corner {
+  background: #e5e1d6;
+}
+.table-scroll::-webkit-scrollbar-track {
+  background: #e5e1d6;
+}
+.table-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-ink);
+  border-radius: 9999px;
+  border: 2px solid #e5e1d6;
+}
+
+/* Focus visibility */
+:focus-visible {
+  outline: 2px solid #165dfc;
+  outline-offset: 2px;
+}
+
+/* AI Narration progress bar: thin grey track, filled in ink up to the knob. */
+.narration-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 18px;
+  background: transparent;
+}
+.narration-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--color-ink) var(--progress, 0%),
+    #c9c6bd var(--progress, 0%)
+  );
+}
+.narration-range::-moz-range-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: #c9c6bd;
+}
+.narration-range::-moz-range-progress {
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--color-ink);
+}
+.narration-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 13px;
+  width: 13px;
+  border-radius: 9999px;
+  background: var(--color-ink);
+}
+.narration-range::-moz-range-thumb {
+  height: 13px;
+  width: 13px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--color-ink);
+}
+.narration-range:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
