@@ -22,10 +22,309 @@ export type ArticleBlock =
   | { id: string; type: "blockquote"; quote: string; attribution?: string }
   | { id: string; type: "orderedList"; items: string[] }
   | { id: string; type: "unorderedList"; items: string[] }
-  | { id: string; type: "image"; src: string; alt: string; caption?: string }
+  | {
+      id: string;
+      type: "image";
+      src: string;
+      alt: string;
+      caption?: string;
+      filename?: string;
+      title?: string;
+      description?: string;
+    }
   | { id: string; type: "codeBlock"; language: string; filename?: string; code: string }
   | { id: string; type: "table"; headers: string[]; rows: string[][] }
-  | { id: string; type: "callout"; title: string; body: string };
+  | { id: string; type: "callout"; title: string; body: string }
+  | {
+      id: string;
+      type: "expertCommentary";
+      quote: string;
+      expertName: string;
+      expertRole: string;
+      affiliation: string;
+      verificationNote: string;
+    }
+  | {
+      id: string;
+      type: "caseStudy";
+      title: string;
+      context: string;
+      outcome: string;
+      metrics?: string;
+    }
+  | {
+      id: string;
+      type: "alsoRead";
+      mode: "manual" | "auto";
+      articleSlug?: string;
+      articleTitle?: string;
+    };
+
+export type ArticleType =
+  | "news"
+  | "analysis"
+  | "tutorial"
+  | "how_to"
+  | "comparison"
+  | "product_review"
+  | "research_report"
+  | "opinion"
+  | "explainer"
+  | "case_study";
+
+export type SearchIntent =
+  | "informational"
+  | "commercial"
+  | "navigational"
+  | "transactional";
+
+export interface ArticleInternalLink {
+  id: string;
+  title: string;
+  targetSlug: string;
+  anchorText: string;
+}
+
+export interface ArticleExternalLink {
+  id: string;
+  title: string;
+  publisher: string;
+  url: string;
+  authorityNote: string;
+}
+
+export type ArticleSchemaType =
+  | "Article"
+  | "TechArticle"
+  | "NewsArticle"
+  | "AnalysisNewsArticle";
+
+export interface ArticleSeo {
+  seoTitle: string;
+  metaDescription: string;
+  canonicalUrl: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage: string;
+  noIndex: boolean;
+  noFollow?: boolean;
+  schemaType?: ArticleSchemaType;
+  sitemapEligible?: boolean;
+  internalLinks?: ArticleInternalLink[];
+  externalLinks?: ArticleExternalLink[];
+}
+
+export interface ArticleEditorialBrief {
+  workingHeadline: string;
+  articleType: ArticleType;
+  primaryTopic: string;
+  primaryKeyword: string;
+  secondaryKeywords: string[];
+  searchIntent: SearchIntent;
+  targetAudience: string;
+  targetGeography: string;
+  readerProblem: string;
+  searchDemandNotes: string;
+  uniqueAngle: string;
+  uniqueValueProposition: string;
+  contentObjective: string;
+  expectedReaderAction: string;
+  competitorUrls: string[];
+  supportingResearch: string;
+}
+
+export interface EntityDefinition {
+  id: string;
+  term: string;
+  definition: string;
+}
+
+export interface VerifiableClaimItem {
+  id: string;
+  claim: string;
+  evidenceSource: string;
+  provenanceType: "original_reporting" | "primary_source" | "secondary_commentary";
+  verificationStatus: "verified" | "needs_review" | "unverified";
+}
+
+export interface ArticleAeoMeta {
+  primaryQuestion: string;
+  featuredSnippetFormat: "paragraph" | "list" | "table" | "steps" | "none";
+  entityDefinitions: EntityDefinition[];
+  stepByStepNotes: string;
+}
+
+export interface ArticleGeoMeta {
+  originalInsight: string;
+  verifiableClaims: VerifiableClaimItem[];
+  attributionNotes: string;
+  sourceReviewConfirmed: boolean;
+}
+
+export interface ArticleAioMeta {
+  mainTopic: string;
+  supportingTopics: string[];
+  terminologyNotes: string;
+  machineReadableValidated: boolean;
+  duplicateCheckReviewed: boolean;
+}
+
+export interface ArticleLlmoMeta {
+  entityRelationships: string;
+  independenceNotes: string;
+  conciseSummary: string;
+  versionContext: string;
+}
+
+export interface ArticleSxoMeta {
+  mobileChecked: boolean;
+  performanceReviewed: boolean;
+  intentAlignmentReviewed: boolean;
+  hierarchyNotes: string;
+}
+
+export type CroMode =
+  | "none"
+  | "newsletter"
+  | "related_reading"
+  | "product_service"
+  | "custom";
+
+export interface ArticleCroMeta {
+  mode: CroMode;
+  conversionObjective: string;
+  primaryCtaLabel: string;
+  primaryCtaUrl: string;
+  secondaryCtaLabel: string;
+  secondaryCtaUrl: string;
+  ctaPlacement: "inline_mid" | "end_of_article" | "sidebar" | "none";
+  includeNewsletterCta: boolean;
+  includeRelatedContentCta: boolean;
+  relatedArticleSlugs: string[];
+  productServiceLinks: Array<{ id: string; label: string; url: string }>;
+  measurementEventName: string;
+}
+
+export interface ArticleSemMeta {
+  planned: boolean;
+  campaignObjective: string;
+  targetKeywordGroups: string[];
+  adHeadlines: string[];
+  adDescriptions: string[];
+  landingPageAlignmentNotes: string;
+  conversionAction: string;
+  utmCampaign: string;
+  utmSource: string;
+  utmMedium: string;
+  geoTargeting: string;
+}
+
+export interface ArticleOptimizationMeta {
+  aeo: ArticleAeoMeta;
+  geo: ArticleGeoMeta;
+  aio: ArticleAioMeta;
+  llmo: ArticleLlmoMeta;
+  sxo: ArticleSxoMeta;
+  cro: ArticleCroMeta;
+  sem: ArticleSemMeta;
+}
+
+export type EditorStageKey =
+  | "strategy"
+  | "content"
+  | "search_ai"
+  | "experience_conversion"
+  | "distribution_sem"
+  | "review_publish";
+
+export type OptimizationDiscipline =
+  | "SEO"
+  | "AEO"
+  | "GEO"
+  | "AIO"
+  | "LLMO"
+  | "SXO"
+  | "CRO"
+  | "SEM";
+
+export type CheckStatus =
+  | "complete"
+  | "needs_attention"
+  | "recommended"
+  | "not_applicable";
+
+export type CheckCategory = "technical" | "editorial" | "optional";
+
+export interface AuditCheckItem {
+  id: string;
+  discipline: OptimizationDiscipline;
+  category: CheckCategory;
+  status: CheckStatus;
+  label: string;
+  whyItMatters: string;
+  evidence: string;
+  actionLabel: string;
+  targetStage: EditorStageKey;
+  targetSubTab?: string;
+  requiredForPublish: boolean;
+}
+
+export interface DisciplineScorecard {
+  discipline: OptimizationDiscipline;
+  fullName: string;
+  applicable: boolean;
+  completeCount: number;
+  attentionCount: number;
+  recommendedCount: number;
+  notApplicableCount: number;
+  requiredTotal: number;
+  requiredComplete: number;
+  readinessPct: number | null;
+  status: CheckStatus;
+  items: AuditCheckItem[];
+}
+
+export interface StageStatusSummary {
+  stage: EditorStageKey;
+  completeCount: number;
+  totalCount: number;
+  hasAttention: boolean;
+}
+
+export interface ArticleAuditReport {
+  liveMetrics: {
+    wordCount: number;
+    readingMinutes: number;
+    paragraphCount: number;
+    avgParagraphWords: number;
+    h2Count: number;
+    h3Count: number;
+    questionHeadingCount: number;
+    hasLists: boolean;
+    hasOrderedSteps: boolean;
+    hasTable: boolean;
+    imageCount: number;
+    imagesWithAltCount: number;
+    internalLinkCount: number;
+    externalLinkCount: number;
+    faqCount: number;
+    sourceCount: number;
+    verifiedClaimCount: number;
+    totalClaimCount: number;
+    contentCompletenessPct: number;
+  };
+  technicalChecks: AuditCheckItem[];
+  editorialChecks: AuditCheckItem[];
+  optionalChecks: AuditCheckItem[];
+  allItems: AuditCheckItem[];
+  disciplines: Record<OptimizationDiscipline, DisciplineScorecard>;
+  stageSummaries: Record<EditorStageKey, StageStatusSummary>;
+  requiredReadyPct: number;
+  technicalReadyPct: number;
+  editorialReviewedPct: number;
+  blockingErrors: string[];
+  publishWarnings: Array<{ id: string; label: string; targetStage: EditorStageKey; targetSubTab?: string }>;
+}
 
 export interface ArticleFaq {
   id: string;
@@ -40,20 +339,13 @@ export interface ArticleSource {
   url: string;
 }
 
-export interface ArticleSeo {
-  seoTitle: string;
-  metaDescription: string;
-  canonicalUrl: string;
-  ogImage: string;
-  noIndex: boolean;
-}
-
 export interface AdminArticle {
   id: string;
   slug: string;
   title: string;
   subtitle: string;
   excerpt: string;
+  directAnswerSummary?: string;
   categorySlug: CategorySlug;
   subtopic: string;
   authorId: string;
@@ -63,17 +355,25 @@ export interface AdminArticle {
   publishTime: string; // HH:mm
   timezone: string;
   updatedAt: string; // ISO string
+  lastUpdatedAt?: string; // YYYY-MM-DD explicit editorial update date
   readingMinutes: number;
   featured: boolean;
   featuredImage: string;
   featuredImageAlt: string;
   featuredImageCaption: string;
+  featuredImageFilename?: string;
+  featuredImageTitle?: string;
+  featuredImageDescription?: string;
+  featuredImageCredit?: string;
   views: number;
   keyTakeaways: string[];
   blocks: ArticleBlock[];
   faqs: ArticleFaq[];
   sources: ArticleSource[];
   seo: ArticleSeo;
+  editorialBrief?: ArticleEditorialBrief;
+  optimization?: ArticleOptimizationMeta;
+  reviewAcknowledgements?: string[];
 }
 
 export interface AdminAuthor {
@@ -340,6 +640,8 @@ export interface PermissionMatrixItem {
 }
 
 export type DateRangeOption = "7d" | "30d" | "90d";
+
+export type DashboardDatePreset = "today" | "yesterday" | "custom";
 
 export interface TrafficPoint {
   label: string;

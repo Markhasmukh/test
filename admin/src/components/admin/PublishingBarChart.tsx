@@ -20,30 +20,29 @@ export function PublishingBarChart({
     <div className="space-y-3">
       <div className="flex items-center justify-between text-[12px]">
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="h-2.5 w-2.5 rounded-sm bg-violet" aria-hidden="true" />
-            Articles Published
+          <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+            <span className="h-2.5 w-2.5 rounded-sm bg-[#3D5251]" aria-hidden="true" />
+            Published
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-muted">
             <span
-              className="h-0.5 w-4 border-t-2 border-dashed border-amber"
+              className="h-0.5 w-4 border-t-2 border-dashed border-[#D49E35]"
               aria-hidden="true"
             />
             Target ({targetPerBucket})
           </span>
         </div>
         {hovered !== null && data[hovered] && (
-          <span className="rounded-md bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet tabular-nums">
-            {data[hovered].label}: {data[hovered].publishedCount} articles
+          <span className="rounded-full bg-[#FBF4E4] px-2.5 py-0.5 text-[11px] font-bold text-[#B37E18] tabular-nums">
+            {data[hovered].label}: {data[hovered].publishedCount} stories
           </span>
         )}
       </div>
 
       <div className="relative flex h-[196px] items-end gap-2 border-b border-border pt-6 pb-1">
-        {/* Editorial target line */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-amber/75"
+          className="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-[#D49E35]/85"
           style={{
             bottom: `${Math.min(92, (targetPerBucket / maxVal) * 86)}%`,
           }}
@@ -67,13 +66,13 @@ export function PublishingBarChart({
               >
                 {item.publishedCount}
               </span>
-              <div className="flex w-full max-w-[30px] flex-1 items-end">
+              <div className="flex w-full max-w-[28px] flex-1 items-end">
                 <div
                   className={cn(
                     "w-full rounded-t-md transition-all duration-200",
                     metTarget
-                      ? "bg-violet group-hover:bg-cobalt"
-                      : "bg-violet/65 group-hover:bg-violet"
+                      ? "bg-[#D49E35] group-hover:bg-[#BA8726]"
+                      : "bg-[#3D5251] group-hover:bg-[#D49E35]"
                   )}
                   style={{ height: `${pct}%` }}
                   title={`${item.label}: ${item.publishedCount} published`}

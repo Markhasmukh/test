@@ -13,6 +13,152 @@ export interface AudienceSummary {
   engagementDelta: string;
   series: TrafficPoint[];
   publishingTargetPerWeek: number;
+  targetPerBucket?: number;
+}
+
+export const TODAY_AUDIENCE: AudienceSummary = {
+  pageViews: 2480,
+  uniqueVisitors: 1720,
+  sessions: 2040,
+  avgEngagement: "3m 48s",
+  bounceRate: "35.9%",
+  returningShare: "43%",
+  pageViewsDelta: "+11.4% vs yday",
+  visitorsDelta: "+11.7%",
+  sessionsDelta: "+12.7%",
+  engagementDelta: "+9s",
+  publishingTargetPerWeek: 7,
+  targetPerBucket: 1,
+  series: [
+    { label: "00:00", pageViews: 140, uniqueVisitors: 98, sessions: 115, publishedCount: 0 },
+    { label: "03:00", pageViews: 110, uniqueVisitors: 78, sessions: 92, publishedCount: 0 },
+    { label: "06:00", pageViews: 230, uniqueVisitors: 165, sessions: 190, publishedCount: 1 },
+    { label: "09:00", pageViews: 460, uniqueVisitors: 320, sessions: 380, publishedCount: 1 },
+    { label: "12:00", pageViews: 520, uniqueVisitors: 360, sessions: 425, publishedCount: 0 },
+    { label: "15:00", pageViews: 490, uniqueVisitors: 340, sessions: 405, publishedCount: 1 },
+    { label: "18:00", pageViews: 330, uniqueVisitors: 225, sessions: 270, publishedCount: 0 },
+    { label: "21:00", pageViews: 200, uniqueVisitors: 134, sessions: 163, publishedCount: 0 },
+  ],
+};
+
+export const YESTERDAY_AUDIENCE: AudienceSummary = {
+  pageViews: 2226,
+  uniqueVisitors: 1540,
+  sessions: 1810,
+  avgEngagement: "3m 39s",
+  bounceRate: "37.2%",
+  returningShare: "40%",
+  pageViewsDelta: "+6.2% vs prior",
+  visitorsDelta: "+5.8%",
+  sessionsDelta: "+6.9%",
+  engagementDelta: "+4s",
+  publishingTargetPerWeek: 7,
+  targetPerBucket: 1,
+  series: [
+    { label: "00:00", pageViews: 125, uniqueVisitors: 88, sessions: 102, publishedCount: 0 },
+    { label: "03:00", pageViews: 96, uniqueVisitors: 68, sessions: 80, publishedCount: 0 },
+    { label: "06:00", pageViews: 210, uniqueVisitors: 148, sessions: 172, publishedCount: 0 },
+    { label: "09:00", pageViews: 415, uniqueVisitors: 290, sessions: 340, publishedCount: 1 },
+    { label: "12:00", pageViews: 470, uniqueVisitors: 325, sessions: 385, publishedCount: 0 },
+    { label: "15:00", pageViews: 430, uniqueVisitors: 295, sessions: 348, publishedCount: 0 },
+    { label: "18:00", pageViews: 300, uniqueVisitors: 208, sessions: 242, publishedCount: 0 },
+    { label: "21:00", pageViews: 180, uniqueVisitors: 118, sessions: 141, publishedCount: 0 },
+  ],
+};
+
+export function buildCustomRangeAudience(
+  startIso: string,
+  endIso: string
+): AudienceSummary {
+  const startMs = new Date(`${startIso}T12:00:00Z`).getTime();
+  const endMs = new Date(`${endIso}T12:00:00Z`).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    return TODAY_AUDIENCE;
+  }
+
+  const fromMs = Math.min(startMs, endMs);
+  const toMs = Math.max(startMs, endMs);
+  const totalDays = Math.max(1, Math.round((toMs - fromMs) / 86400000) + 1);
+
+  if (totalDays === 1) {
+    const labelDate = new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+    }).format(new Date(fromMs));
+    const seed = new Date(fromMs).getUTCDate();
+    const factor = 0.85 + (seed % 5) * 0.08;
+    const series = TODAY_AUDIENCE.series.map((pt, idx) => ({
+      label: `${labelDate} ${pt.label}`,
+      pageViews: Math.round(pt.pageViews * factor),
+      uniqueVisitors: Math.round(pt.uniqueVisitors * factor),
+      sessions: Math.round(pt.sessions * factor),
+      publishedCount: (seed + idx) % 4 === 0 ? 1 : 0,
+    }));
+    const pageViews = series.reduce((s, d) => s + d.pageViews, 0);
+    const uniqueVisitors = series.reduce((s, d) => s + d.uniqueVisitors, 0);
+    const sessions = series.reduce((s, d) => s + d.sessions, 0);
+    return {
+      pageViews,
+      uniqueVisitors,
+      sessions,
+      avgEngagement: "3m 44s",
+      bounceRate: "36.4%",
+      returningShare: "41%",
+      pageViewsDelta: "Single day",
+      visitorsDelta: "+7.4%",
+      sessionsDelta: "+8.1%",
+      engagementDelta: "+6s",
+      publishingTargetPerWeek: 7,
+      targetPerBucket: 1,
+      series,
+    };
+  }
+
+  const pointCount = Math.min(totalDays, 12);
+  const stepDays = totalDays / pointCount;
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+  });
+
+  const series: TrafficPoint[] = [];
+  for (let i = 0; i < pointCount; i++) {
+    const pointDate = new Date(fromMs + Math.round(i * stepDays) * 86400000);
+    const daySeed = pointDate.getUTCDate() + pointDate.getUTCMonth() * 31;
+    const dailyViews = Math.round(
+      (1650 + ((daySeed * 137) % 620) + i * 45) * Math.max(1, stepDays)
+    );
+    const uniqueVisitors = Math.round(dailyViews * 0.68);
+    const sessions = Math.round(dailyViews * 0.82);
+    const publishedCount = Math.max(1, Math.round(((daySeed % 3) + 1) * Math.max(1, stepDays * 0.7)));
+    series.push({
+      label: formatter.format(pointDate),
+      pageViews: dailyViews,
+      uniqueVisitors,
+      sessions,
+      publishedCount,
+    });
+  }
+
+  const pageViews = series.reduce((s, d) => s + d.pageViews, 0);
+  const uniqueVisitors = series.reduce((s, d) => s + d.uniqueVisitors, 0);
+  const sessions = series.reduce((s, d) => s + d.sessions, 0);
+
+  return {
+    pageViews,
+    uniqueVisitors,
+    sessions,
+    avgEngagement: "3m 45s",
+    bounceRate: "37.8%",
+    returningShare: "39%",
+    pageViewsDelta: `${totalDays}d custom`,
+    visitorsDelta: "+12.8%",
+    sessionsDelta: "+13.9%",
+    engagementDelta: "+11s",
+    publishingTargetPerWeek: 7,
+    targetPerBucket: Math.max(2, Math.round(stepDays * 1.4)),
+    series,
+  };
 }
 
 export const AUDIENCE_DATASETS: Record<DateRangeOption, AudienceSummary> = {
@@ -28,14 +174,15 @@ export const AUDIENCE_DATASETS: Record<DateRangeOption, AudienceSummary> = {
     sessionsDelta: "+12.5%",
     engagementDelta: "+18s",
     publishingTargetPerWeek: 7,
+    targetPerBucket: 2,
     series: [
-      { label: "Dec 11", pageViews: 1620, uniqueVisitors: 1140, sessions: 1380, publishedCount: 2 },
-      { label: "Dec 12", pageViews: 1790, uniqueVisitors: 1210, sessions: 1490, publishedCount: 0 },
-      { label: "Dec 13", pageViews: 1940, uniqueVisitors: 1350, sessions: 1620, publishedCount: 2 },
-      { label: "Dec 14", pageViews: 1810, uniqueVisitors: 1240, sessions: 1510, publishedCount: 2 },
-      { label: "Dec 15", pageViews: 2150, uniqueVisitors: 1480, sessions: 1820, publishedCount: 3 },
-      { label: "Dec 16", pageViews: 2290, uniqueVisitors: 1560, sessions: 1910, publishedCount: 2 },
-      { label: "Dec 17", pageViews: 1820, uniqueVisitors: 1200, sessions: 1510, publishedCount: 1 },
+      { label: "Dec 12", pageViews: 1620, uniqueVisitors: 1140, sessions: 1380, publishedCount: 2 },
+      { label: "Dec 13", pageViews: 1790, uniqueVisitors: 1210, sessions: 1490, publishedCount: 0 },
+      { label: "Dec 14", pageViews: 1940, uniqueVisitors: 1350, sessions: 1620, publishedCount: 2 },
+      { label: "Dec 15", pageViews: 1810, uniqueVisitors: 1240, sessions: 1510, publishedCount: 2 },
+      { label: "Dec 16", pageViews: 2150, uniqueVisitors: 1480, sessions: 1820, publishedCount: 3 },
+      { label: "Dec 17", pageViews: 2290, uniqueVisitors: 1560, sessions: 1910, publishedCount: 2 },
+      { label: "Dec 18", pageViews: 2480, uniqueVisitors: 1720, sessions: 2040, publishedCount: 1 },
     ],
   },
   "30d": {
@@ -50,18 +197,19 @@ export const AUDIENCE_DATASETS: Record<DateRangeOption, AudienceSummary> = {
     sessionsDelta: "+16.3%",
     engagementDelta: "+12s",
     publishingTargetPerWeek: 7,
+    targetPerBucket: 5,
     series: [
-      { label: "Nov 18", pageViews: 2980, uniqueVisitors: 2040, sessions: 2450, publishedCount: 3 },
-      { label: "Nov 22", pageViews: 3210, uniqueVisitors: 2180, sessions: 2630, publishedCount: 2 },
-      { label: "Nov 26", pageViews: 3490, uniqueVisitors: 2350, sessions: 2820, publishedCount: 4 },
-      { label: "Nov 30", pageViews: 3680, uniqueVisitors: 2460, sessions: 2980, publishedCount: 3 },
-      { label: "Dec 03", pageViews: 3920, uniqueVisitors: 2610, sessions: 3170, publishedCount: 5 },
-      { label: "Dec 06", pageViews: 4140, uniqueVisitors: 2790, sessions: 3340, publishedCount: 4 },
-      { label: "Dec 09", pageViews: 4580, uniqueVisitors: 3060, sessions: 3690, publishedCount: 6 },
-      { label: "Dec 11", pageViews: 4890, uniqueVisitors: 3250, sessions: 3950, publishedCount: 5 },
-      { label: "Dec 13", pageViews: 5340, uniqueVisitors: 3520, sessions: 4320, publishedCount: 6 },
-      { label: "Dec 15", pageViews: 5980, uniqueVisitors: 3940, sessions: 4820, publishedCount: 8 },
-      { label: "Dec 17", pageViews: 6410, uniqueVisitors: 4210, sessions: 5110, publishedCount: 7 },
+      { label: "Nov 19", pageViews: 2980, uniqueVisitors: 2040, sessions: 2450, publishedCount: 3 },
+      { label: "Nov 23", pageViews: 3210, uniqueVisitors: 2180, sessions: 2630, publishedCount: 2 },
+      { label: "Nov 27", pageViews: 3490, uniqueVisitors: 2350, sessions: 2820, publishedCount: 4 },
+      { label: "Dec 01", pageViews: 3680, uniqueVisitors: 2460, sessions: 2980, publishedCount: 3 },
+      { label: "Dec 04", pageViews: 3920, uniqueVisitors: 2610, sessions: 3170, publishedCount: 5 },
+      { label: "Dec 07", pageViews: 4140, uniqueVisitors: 2790, sessions: 3340, publishedCount: 4 },
+      { label: "Dec 10", pageViews: 4580, uniqueVisitors: 3060, sessions: 3690, publishedCount: 6 },
+      { label: "Dec 12", pageViews: 4890, uniqueVisitors: 3250, sessions: 3950, publishedCount: 5 },
+      { label: "Dec 14", pageViews: 5340, uniqueVisitors: 3520, sessions: 4320, publishedCount: 6 },
+      { label: "Dec 16", pageViews: 5980, uniqueVisitors: 3940, sessions: 4820, publishedCount: 8 },
+      { label: "Dec 18", pageViews: 6410, uniqueVisitors: 4210, sessions: 5110, publishedCount: 7 },
     ],
   },
   "90d": {
@@ -76,6 +224,7 @@ export const AUDIENCE_DATASETS: Record<DateRangeOption, AudienceSummary> = {
     sessionsDelta: "+22.0%",
     engagementDelta: "+9s",
     publishingTargetPerWeek: 7,
+    targetPerBucket: 7,
     series: [
       { label: "Sep W3", pageViews: 8400, uniqueVisitors: 5600, sessions: 6900, publishedCount: 5 },
       { label: "Sep W4", pageViews: 9150, uniqueVisitors: 6050, sessions: 7450, publishedCount: 6 },

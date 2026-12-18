@@ -193,7 +193,20 @@ function NewsletterBox() {
 }
 
 /** "ALSO READ | headline" line between sections, newspaper style. */
-function AlsoRead({ article }: { article: Article }) {
+function AlsoRead({
+  article,
+  slug,
+  title,
+}: {
+  article?: Article;
+  slug?: string;
+  title?: string;
+}) {
+  const resolvedTitle = title ?? article?.title ?? "";
+  const rawSlug = slug ?? article?.slug ?? "";
+  if (!resolvedTitle || !rawSlug) return null;
+  const href = rawSlug.startsWith("/") ? rawSlug : `/articles/${rawSlug}`;
+
   return (
     <p
       className={cn(
@@ -204,10 +217,10 @@ function AlsoRead({ article }: { article: Article }) {
       <span className="text-crimson">ALSO READ</span>
       <span className="mx-1.5 text-ink/60" aria-hidden="true">|</span>
       <Link
-        href={`/articles/${article.slug}`}
+        href={href}
         className="decoration-1 underline-offset-[3px] hover:underline"
       >
-        {article.title}
+        {resolvedTitle}
       </Link>
     </p>
   );
@@ -474,19 +487,63 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
 
             {/* 12, 13, 14, 15. Main Article Sections */}
             <div className="space-y-9">
-              {article.sections.map((section, sIdx) => (
-                <Fragment key={section.id}>
-                <section
-                  id={section.id}
-                  aria-labelledby={`${section.id}-heading`}
-                  className="scroll-mt-24"
-                >
-                  <h2
-                    id={`${section.id}-heading`}
-                    className="text-2xl font-extrabold tracking-tight text-slate-950"
-                  >
-                    {section.heading}
-                  </h2>
+              {(() => {
+                const hasManualAlsoRead = article.sections.some((sec) =>
+                  Boolean(sec.alsoRead)
+                );
+                let autoCursor = 0;
+
+                return article.sections.map((section, sIdx) => {
+                  let alsoReadNode: React.ReactNode = null;
+                  if (hasManualAlsoRead) {
+                    if (section.alsoRead) {
+                      if (
+                        section.alsoRead.mode === "manual" &&
+                        section.alsoRead.slug &&
+                        section.alsoRead.title
+                      ) {
+                        alsoReadNode = (
+                          <AlsoRead
+                            slug={section.alsoRead.slug}
+                            title={section.alsoRead.title}
+                          />
+                        );
+                      } else {
+                        const autoPick = alsoRead[autoCursor++];
+                        if (autoPick) {
+                          alsoReadNode = <AlsoRead article={autoPick} />;
+                        }
+                      }
+                    }
+                  } else if (
+                    sIdx % 2 === 1 &&
+                    sIdx < article.sections.length - 1 &&
+                    alsoRead[(sIdx - 1) / 2]
+                  ) {
+                    alsoReadNode = (
+                      <AlsoRead article={alsoRead[(sIdx - 1) / 2]} />
+                    );
+                  }
+
+                  return (
+                    <Fragment key={section.id}>
+                      <section
+                        id={section.id}
+                        aria-labelledby={
+                          section.heading.trim()
+                            ? `${section.id}-heading`
+                            : undefined
+                        }
+                        className="scroll-mt-24"
+                      >
+                        {section.heading.trim() && (
+                          <h2
+                            id={`${section.id}-heading`}
+                            className="text-2xl font-extrabold tracking-tight text-slate-950"
+                          >
+                            {section.heading}
+                          </h2>
+                        )}
 
                   <div className="mt-4 space-y-4 text-[16px] sm:text-[17px] leading-[1.75] text-slate-700">
                     {section.paragraphs.map((paragraph, pIdx) => (
@@ -566,14 +623,11 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   )}
                 </section>
 
-                {/* ALSO READ after every second section (never after the last) */}
-                {sIdx % 2 === 1 &&
-                  sIdx < article.sections.length - 1 &&
-                  alsoRead[(sIdx - 1) / 2] && (
-                    <AlsoRead article={alsoRead[(sIdx - 1) / 2]} />
-                  )}
+                {alsoReadNode}
                 </Fragment>
-              ))}
+                  );
+                });
+              })()}
             </div>
 
             {/* Optional Useful FAQs (only rendered when defined for AEO value) */}

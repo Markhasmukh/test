@@ -17,10 +17,36 @@ import type { AdminArticle, AdminAuthor, AdminCategory, ArticleBlock } from "@/t
 import { editorialSerif } from "@/lib/fonts";
 import { cn, formatDisplayDate } from "@/lib/utils";
 
-/** Renders simple **bold** and *italic* inline markers cleanly without HTML injection. */
+/** Renders simple **bold**, *italic*, `code`, and [label](url) inline markers safely. */
 function renderInlineText(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g);
+  const parts = text.split(
+    /(\[[^\]]+\]\((?:https?:\/\/|\/)[^)\s]+\)|\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g
+  );
   return parts.map((part, idx) => {
+    const linkMatch = part.match(
+      /^\[([^\]]+)\]\(((?:https?:\/\/|\/)[^)\s]+)\)$/
+    );
+    if (linkMatch) {
+      const [, label, url] = linkMatch;
+      return (
+        <a
+          key={idx}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-[#1D4ED8] underline decoration-1 underline-offset-2 hover:text-[#1E3A8A]"
+        >
+          {label}
+        </a>
+      );
+    }
+    if (part.startsWith("***") && part.endsWith("***") && part.length > 6) {
+      return (
+        <strong key={idx} className="font-bold italic text-slate-950">
+          {part.slice(3, -3)}
+        </strong>
+      );
+    }
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
         <strong key={idx} className="font-bold text-slate-950">
@@ -253,6 +279,65 @@ function renderBlock(block: ArticleBlock, accentHex: string) {
           <p className="mt-1.5">{renderInlineText(block.body)}</p>
         </aside>
       );
+    case "expertCommentary":
+      return (
+        <blockquote
+          key={block.id}
+          className="my-6 border-l-4 bg-white px-5 py-4 shadow-xs"
+          style={{ borderColor: accentHex }}
+        >
+          <p className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500">
+            Expert Commentary
+          </p>
+          <p className={cn(editorialSerif.className, "mt-1.5 text-[17.5px] italic leading-relaxed text-public-ink")}>
+            &ldquo;{block.quote}&rdquo;
+          </p>
+          <footer className="mt-2 text-xs font-semibold text-slate-600">
+            — {block.expertName || "Attributed Expert"}
+            {block.expertRole ? `, ${block.expertRole}` : ""}
+            {block.affiliation ? ` (${block.affiliation})` : ""}
+          </footer>
+        </blockquote>
+      );
+    case "caseStudy":
+      return (
+        <aside
+          key={block.id}
+          className="my-6 border border-public-ink bg-white p-5 text-sm leading-relaxed text-slate-700 shadow-sm"
+        >
+          <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-slate-500">
+            Case Study / Field Example
+          </p>
+          <p className="mt-1 text-base font-bold text-slate-950">{block.title}</p>
+          <p className="mt-1.5">{block.context}</p>
+          {block.outcome && (
+            <p className="mt-2 font-semibold text-slate-900">
+              Outcome: {block.outcome}
+              {block.metrics ? ` · ${block.metrics}` : ""}
+            </p>
+          )}
+        </aside>
+      );
+    case "alsoRead":
+      return (
+        <p
+          key={block.id}
+          className={cn(
+            editorialSerif.className,
+            "my-8 border-y border-public-ink/20 py-3.5 text-[17px] font-bold leading-snug text-public-ink"
+          )}
+        >
+          <span className="text-[#B91C1C]">ALSO READ</span>
+          <span className="mx-1.5 text-public-ink/60" aria-hidden="true">
+            |
+          </span>
+          <span>
+            {block.mode === "manual" && block.articleTitle
+              ? block.articleTitle
+              : "Auto-matched related story (live on website)"}
+          </span>
+        </p>
+      );
   }
 }
 
@@ -260,15 +345,22 @@ export function ArticlePreviewCanvas({
   article,
   category,
   author,
+  mobilePreview = false,
 }: {
   article: AdminArticle;
   category?: AdminCategory;
   author?: AdminAuthor;
+  mobilePreview?: boolean;
 }) {
   const accentHex = category?.accentHex ?? "#315BFF";
 
   return (
-    <div className="bg-public-paper text-public-ink px-4 sm:px-8 py-8">
+    <div
+      className={cn(
+        "bg-public-paper text-public-ink",
+        mobilePreview ? "px-4 py-5" : "px-4 sm:px-8 py-8"
+      )}
+    >
       <article className="mx-auto max-w-[820px]">
         {/* Public-style Breadcrumb */}
         <p className="mb-4 text-xs font-medium text-slate-600">
@@ -298,7 +390,8 @@ export function ArticlePreviewCanvas({
           <h1
             className={cn(
               editorialSerif.className,
-              "mt-4 text-[30px] font-bold leading-[1.12] tracking-[-0.015em] text-public-ink sm:text-[42px]"
+              "mt-4 font-bold leading-[1.14] tracking-[-0.015em] text-public-ink",
+              mobilePreview ? "text-[26px]" : "text-[30px] sm:text-[42px]"
             )}
           >
             {article.title || "Untitled Article Headline"}
@@ -307,7 +400,8 @@ export function ArticlePreviewCanvas({
             <p
               className={cn(
                 editorialSerif.className,
-                "mt-4 text-[18px] leading-[1.55] text-slate-600 sm:text-[20px]"
+                "mt-4 leading-[1.55] text-slate-600",
+                mobilePreview ? "text-[16px]" : "text-[18px] sm:text-[20px]"
               )}
             >
               {article.subtitle}
@@ -354,6 +448,18 @@ export function ArticlePreviewCanvas({
               </figcaption>
             )}
           </figure>
+        )}
+
+        {/* Direct Answer Summary */}
+        {article.directAnswerSummary && article.directAnswerSummary.trim() && (
+          <section className="my-6 border-l-4 border-[#3D5251] bg-white px-5 py-4 shadow-xs">
+            <p className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#3D5251]">
+              Direct Summary
+            </p>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-slate-800">
+              {article.directAnswerSummary}
+            </p>
+          </section>
         )}
 
         {/* Key Takeaways */}
@@ -438,7 +544,12 @@ export function ArticlePreviewCanvas({
 
         {/* Author Box */}
         {author && (
-          <section className="mt-10 border-2 border-public-ink bg-slate-50 p-6 flex flex-col sm:flex-row items-start gap-5">
+          <section
+            className={cn(
+              "mt-10 border-2 border-public-ink bg-slate-50 p-6 flex items-start gap-5",
+              mobilePreview ? "flex-col" : "flex-col sm:flex-row"
+            )}
+          >
             <div className="relative flex h-16 w-16 items-center justify-center overflow-hidden rounded-full ring-2 ring-white shadow-sm shrink-0 bg-slate-200 text-xl font-bold text-slate-600">
               {author.avatar ? (
                 <Image
@@ -510,7 +621,7 @@ export function ArticlePreviewModal({
       aria-label="Klientyora Public Article Preview"
     >
       <div
-        className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+        className="flex h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-lg border border-border bg-white shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Preview Top Chrome */}

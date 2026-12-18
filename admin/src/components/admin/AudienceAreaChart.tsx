@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import type { TrafficPoint } from "@/types/admin";
-import { formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 
 interface AudienceAreaChartProps {
   data: TrafficPoint[];
   height?: number;
+  dark?: boolean;
 }
 
 function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
@@ -22,17 +23,21 @@ function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
   return d;
 }
 
-export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps) {
+export function AudienceAreaChart({
+  data,
+  height = 230,
+  dark = false,
+}: AudienceAreaChartProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   if (data.length === 0) return null;
 
   const svgWidth = 680;
   const svgHeight = height;
-  const padLeft = 46;
-  const padRight = 18;
-  const padTop = 18;
-  const padBottom = 30;
+  const padLeft = 44;
+  const padRight = 16;
+  const padTop = 16;
+  const padBottom = 28;
   const plotW = svgWidth - padLeft - padRight;
   const plotH = svgHeight - padTop - padBottom;
 
@@ -69,28 +74,54 @@ export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps
   const activeItem = data[activeIdx];
   const activeX = getX(activeIdx);
 
+  const primaryStroke = "#D49E35";
+  const secondaryStroke = dark ? "#A9C4C1" : "#3D5251";
+  const gridStroke = dark ? "rgba(255,255,255,0.12)" : "#DCE6E4";
+  const axisFill = dark ? "#B8C9C7" : "#6C7E7C";
+  const pointBg = dark ? "#3D5251" : "#FFFFFF";
+
   return (
     <div className="relative select-none">
-      {/* Legend + active readout */}
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
         <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="h-2.5 w-2.5 rounded-full bg-cobalt" aria-hidden="true" />
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 font-semibold",
+              dark ? "text-white" : "text-ink"
+            )}
+          >
+            <span className="h-2.5 w-2.5 rounded-full bg-[#D49E35]" aria-hidden="true" />
             Page Views
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="h-2.5 w-2.5 rounded-full bg-teal" aria-hidden="true" />
-            Unique Visitors
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 font-semibold",
+              dark ? "text-[#C5D6D4]" : "text-ink"
+            )}
+          >
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: secondaryStroke }}
+              aria-hidden="true"
+            />
+            Visitors
           </span>
         </div>
         {activeItem && (
-          <div className="flex items-center gap-3 rounded-lg border border-border bg-canvas/80 px-2.5 py-1 text-[11px] tabular-nums">
-            <span className="font-semibold text-ink">{activeItem.label}</span>
-            <span className="text-cobalt font-semibold">
+          <div
+            className={cn(
+              "flex items-center gap-2.5 rounded-full px-3 py-1 text-[11px] font-bold tabular-nums",
+              dark
+                ? "bg-[#314342] text-white"
+                : "bg-[#E3ECEB] text-[#243332]"
+            )}
+          >
+            <span>{activeItem.label}</span>
+            <span className="text-[#D49E35]">
               {formatNumber(activeItem.pageViews)} views
             </span>
-            <span className="text-teal font-semibold">
-              {formatNumber(activeItem.uniqueVisitors)} visitors
+            <span className={dark ? "text-[#B8C9C7]" : "text-[#3D5251]"}>
+              {formatNumber(activeItem.uniqueVisitors)} vis
             </span>
           </div>
         )}
@@ -105,17 +136,16 @@ export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps
           onMouseLeave={() => setHoverIdx(null)}
         >
           <defs>
-            <linearGradient id="viewsAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#315BFF" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#315BFF" stopOpacity="0.01" />
+            <linearGradient id="goldAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#D49E35" stopOpacity={dark ? "0.28" : "0.22"} />
+              <stop offset="100%" stopColor="#D49E35" stopOpacity="0.01" />
             </linearGradient>
-            <linearGradient id="visitorsAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#12A594" stopOpacity="0.16" />
-              <stop offset="100%" stopColor="#12A594" stopOpacity="0.01" />
+            <linearGradient id="pineAreaGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={secondaryStroke} stopOpacity="0.18" />
+              <stop offset="100%" stopColor={secondaryStroke} stopOpacity="0.01" />
             </linearGradient>
           </defs>
 
-          {/* Horizontal grid lines */}
           {gridTicks.map((t) => {
             const val = Math.round(niceMax * t);
             const y = getY(val);
@@ -126,14 +156,15 @@ export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps
                   y1={y}
                   x2={svgWidth - padRight}
                   y2={y}
-                  stroke="#E7EAF1"
+                  stroke={gridStroke}
                   strokeDasharray={t === 0 ? undefined : "3 3"}
                 />
                 <text
                   x={padLeft - 8}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#778196] text-[10px]"
+                  fill={axisFill}
+                  className="text-[10px]"
                 >
                   {val >= 1000 ? `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k` : val}
                 </text>
@@ -141,41 +172,37 @@ export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps
             );
           })}
 
-          {/* Area fills */}
-          <path d={areaPath} fill="url(#viewsAreaGrad)" />
-          <path d={visitorAreaPath} fill="url(#visitorsAreaGrad)" />
+          <path d={areaPath} fill="url(#goldAreaGrad)" />
+          <path d={visitorAreaPath} fill="url(#pineAreaGrad)" />
 
-          {/* Smooth lines */}
           <path
             d={viewPath}
             fill="none"
-            stroke="#315BFF"
+            stroke={primaryStroke}
             strokeWidth="2.5"
             strokeLinecap="round"
           />
           <path
             d={visitorPath}
             fill="none"
-            stroke="#12A594"
-            strokeWidth="2.2"
+            stroke={secondaryStroke}
+            strokeWidth="2"
             strokeLinecap="round"
           />
 
-          {/* Crosshair */}
           {hoverIdx !== null && (
             <line
               x1={activeX}
               y1={padTop}
               x2={activeX}
               y2={padTop + plotH}
-              stroke="#315BFF"
+              stroke="#D49E35"
               strokeWidth="1"
               strokeDasharray="3 3"
-              opacity="0.55"
+              opacity="0.65"
             />
           )}
 
-          {/* Data points + X axis labels + hover hit columns */}
           {data.map((item, idx) => {
             const x = getX(idx);
             const yV = getY(item.pageViews);
@@ -192,7 +219,8 @@ export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps
                     x={x}
                     y={svgHeight - 8}
                     textAnchor="middle"
-                    className="fill-[#778196] text-[10px]"
+                    fill={axisFill}
+                    className="text-[10px]"
                   >
                     {item.label}
                   </text>
@@ -201,16 +229,16 @@ export function AudienceAreaChart({ data, height = 240 }: AudienceAreaChartProps
                   cx={x}
                   cy={yV}
                   r={isActive ? 5 : 3}
-                  fill="#FFFFFF"
-                  stroke="#315BFF"
+                  fill={pointBg}
+                  stroke={primaryStroke}
                   strokeWidth={isActive ? 2.5 : 2}
                 />
                 <circle
                   cx={x}
                   cy={yU}
                   r={isActive ? 4.5 : 2.5}
-                  fill="#FFFFFF"
-                  stroke="#12A594"
+                  fill={pointBg}
+                  stroke={secondaryStroke}
                   strokeWidth={isActive ? 2.5 : 1.8}
                 />
                 <rect

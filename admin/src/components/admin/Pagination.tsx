@@ -27,22 +27,22 @@ export function Pagination({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-border px-4 py-3 text-[12px] text-muted",
+        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-dashed border-[#CEDCDA] px-5 py-3.5 text-[12px] text-[#6C7E7C]",
         className
       )}
     >
       <p className="tabular-nums">
-        Showing <span className="font-semibold text-ink">{start}</span>–
-        <span className="font-semibold text-ink">{end}</span> of{" "}
-        <span className="font-semibold text-ink">{totalItems}</span> items
+        Showing <span className="font-bold text-[#243332]">{start}</span>–
+        <span className="font-bold text-[#243332]">{end}</span> of{" "}
+        <span className="font-bold text-[#243332]">{totalItems}</span> items
       </p>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => onPageChange(Math.max(1, page - 1))}
           disabled={page <= 1}
           aria-label="Previous page"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-ink hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E3ECEB] text-[#3D5251] hover:bg-[#D4E2E0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -53,10 +53,10 @@ export function Pagination({
             onClick={() => onPageChange(p)}
             aria-current={p === page ? "page" : undefined}
             className={cn(
-              "inline-flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-[12px] font-semibold tabular-nums transition-colors cursor-pointer",
+              "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-[12px] font-bold tabular-nums transition-colors cursor-pointer",
               p === page
-                ? "bg-cobalt text-white"
-                : "border border-border bg-white text-ink hover:bg-slate-50"
+                ? "bg-[#D49E35] text-white shadow-xs"
+                : "bg-[#E3ECEB] text-[#3D5251] hover:bg-[#D4E2E0]"
             )}
           >
             {p}
@@ -67,7 +67,7 @@ export function Pagination({
           onClick={() => onPageChange(Math.min(totalPages, page + 1))}
           disabled={page >= totalPages}
           aria-label="Next page"
-          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-ink hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E3ECEB] text-[#3D5251] hover:bg-[#D4E2E0] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { FormField } from "@/components/admin/FormField";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
@@ -120,25 +121,34 @@ export default function LiveBlogsPage() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-ink">
-            Live Blogs
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Manage running editorial desks, timestamped timeline updates, and linked deep-dive stories (fictional demo streams).
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCreateOpen(true)}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-cobalt-dark self-start sm:self-auto cursor-pointer"
-        >
-          <Plus className="h-4 w-4" />
-          <span>Create Live Blog</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Live Desk"
+        eyebrowColor="#D49E35"
+        title="Live Blogs"
+        description="Manage running editorial desks, timestamped timeline updates, and linked deep-dive stories (fictional demo streams)."
+        statsStrip={[
+          {
+            label: "Active Live",
+            value: liveBlogs.filter((b) => b.status === "live").length,
+            dotColor: "#C95D4E",
+          },
+          {
+            label: "Archived",
+            value: liveBlogs.filter((b) => b.status === "ended").length,
+            dotColor: "#7A8E8C",
+          },
+        ]}
+        actions={
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Create Live Blog</span>
+          </button>
+        }
+      />
 
       {/* Split Layout: Live Blogs List + Timeline Editor */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
@@ -154,13 +164,13 @@ export default function LiveBlogsPage() {
                 type="button"
                 onClick={() => setSelectedId(blog.id)}
                 className={cn(
-                  "w-full overflow-hidden rounded-2xl border bg-white text-left transition-all cursor-pointer",
+                  "w-full overflow-hidden rounded-[18px] bg-white text-left transition-all cursor-pointer shadow-[0_8px_24px_-10px_rgba(36,51,50,0.12)]",
                   active
-                    ? "border-cobalt ring-2 ring-cobalt/20 shadow-sm"
-                    : "border-border hover:border-slate-300"
+                    ? "ring-2 ring-[#D49E35] shadow-[0_12px_28px_-10px_rgba(212,158,53,0.3)]"
+                    : "hover:-translate-y-0.5"
                 )}
               >
-                <div className="relative h-28 w-full bg-slate-900">
+                <div className="relative h-28 w-full bg-[#314342]">
                   <Image
                     src={blog.coverImage}
                     alt={blog.coverImageAlt}
@@ -168,11 +178,11 @@ export default function LiveBlogsPage() {
                     sizes="360px"
                     className="object-cover opacity-85"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-navy/90 via-navy/35 to-transparent" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#243332]/90 via-[#3D5251]/35 to-transparent" />
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
                     <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                      style={{ backgroundColor: cat?.accentHex ?? "#315BFF" }}
+                      className="rounded-full px-2.5 py-0.5 text-[10px] font-bold text-white"
+                      style={{ backgroundColor: cat?.accentHex ?? "#3D5251" }}
                     >
                       {cat?.shortName}
                     </span>
@@ -182,9 +192,9 @@ export default function LiveBlogsPage() {
                     {blog.title}
                   </p>
                 </div>
-                <div className="flex items-center justify-between px-3.5 py-2.5 text-[11.5px] text-muted">
+                <div className="flex items-center justify-between px-4 py-3 text-[11.5px] text-[#6C7E7C]">
                   <span>Started {formatDisplayDate(blog.startedAt)}</span>
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="font-bold text-[#243332] tabular-nums">
                     {blog.updates.length} updates · {formatDisplayDate(lastUpdate)}
                   </span>
                 </div>
@@ -197,19 +207,19 @@ export default function LiveBlogsPage() {
         {activeBlog && (
           <div className="space-y-5">
             {/* Stream Header Bar */}
-            <section className="rounded-2xl border border-border bg-white p-5">
+            <section className="rounded-[20px] bg-[#3D5251] p-6 text-white shadow-[0_14px_34px_-12px_rgba(36,51,50,0.42)]">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge status={activeBlog.status} />
-                    <span className="font-mono text-[11.5px] text-muted">
+                    <span className="font-mono text-[11.5px] text-[#F4D078]">
                       /live/{activeBlog.slug}
                     </span>
                   </div>
-                  <h2 className="text-[19px] font-bold text-ink">
+                  <h2 className="text-[19px] font-bold text-white">
                     {activeBlog.title}
                   </h2>
-                  <p className="text-[13px] leading-relaxed text-muted">
+                  <p className="text-[13px] leading-relaxed text-[#BFD0CE]">
                     {activeBlog.summary}
                   </p>
                 </div>
@@ -220,9 +230,9 @@ export default function LiveBlogsPage() {
                       setBlogDraft(structuredClone(activeBlog));
                       setEditBlogOpen(true);
                     }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-[12px] font-semibold text-ink hover:bg-slate-50 cursor-pointer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#314342] px-4 text-[12px] font-bold text-white hover:bg-white/15 cursor-pointer"
                   >
-                    <Edit3 className="h-3.5 w-3.5" />
+                    <Edit3 className="h-3.5 w-3.5 text-[#D49E35]" />
                     Edit Stream
                   </button>
                   {activeBlog.status === "live" ? (
@@ -236,7 +246,7 @@ export default function LiveBlogsPage() {
                           variant: "info",
                         });
                       }}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-[12px] font-semibold text-danger hover:bg-rose-100 cursor-pointer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FBECE9] px-4 text-[12px] font-bold text-[#B84739] hover:bg-white cursor-pointer"
                     >
                       <StopCircle className="h-3.5 w-3.5" />
                       Mark Ended
@@ -251,7 +261,7 @@ export default function LiveBlogsPage() {
                           description: "Live badge reactivated on timeline.",
                         });
                       }}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-success px-3 text-[12px] font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D49E35] px-4 text-[12px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
                     >
                       <Radio className="h-3.5 w-3.5" />
                       Mark Live
@@ -262,9 +272,9 @@ export default function LiveBlogsPage() {
             </section>
 
             {/* Add Live Update Composer */}
-            <section className="rounded-2xl border border-cobalt/25 bg-white p-5">
-              <h3 className="flex items-center gap-2 text-[14.5px] font-bold text-ink">
-                <Send className="h-4 w-4 text-cobalt" />
+            <section className="rounded-[20px] bg-white p-5 sm:p-6 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+              <h3 className="flex items-center gap-2 text-[14.5px] font-bold text-[#243332]">
+                <Send className="h-4 w-4 text-[#D49E35]" />
                 Post New Timeline Update
               </h3>
               <form onSubmit={handlePostUpdate} className="mt-4 space-y-3.5">
@@ -276,7 +286,7 @@ export default function LiveBlogsPage() {
                       value={updateTitle}
                       onChange={(e) => setUpdateTitle(e.target.value)}
                       placeholder="e.g. Benchmark latency tables published"
-                      className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                      className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
                     />
                   </FormField>
                   <FormField label="Timestamp" htmlFor="lbu-time">
@@ -285,7 +295,7 @@ export default function LiveBlogsPage() {
                       type="datetime-local"
                       value={updateTimestamp}
                       onChange={(e) => setUpdateTimestamp(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-border px-3 text-[12.5px] text-ink tabular-nums focus:border-cobalt focus:outline-none"
+                      className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[12.5px] text-[#243332] tabular-nums focus:outline-none"
                     />
                   </FormField>
                 </div>
@@ -297,7 +307,7 @@ export default function LiveBlogsPage() {
                     value={updateBody}
                     onChange={(e) => setUpdateBody(e.target.value)}
                     placeholder="Concise, verified newsroom update..."
-                    className="w-full rounded-xl border border-border px-3.5 py-2.5 text-[13.5px] text-ink focus:border-cobalt focus:outline-none"
+                    className="w-full rounded-[16px] bg-[#E3ECEB] px-4 py-3 text-[13.5px] text-[#243332] focus:outline-none"
                   />
                 </FormField>
 
@@ -311,7 +321,7 @@ export default function LiveBlogsPage() {
                       id="lbu-rel"
                       value={updateRelatedId}
                       onChange={(e) => setUpdateRelatedId(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-border bg-white px-3 text-[12.5px] text-ink focus:border-cobalt focus:outline-none"
+                      className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[12.5px] font-semibold text-[#243332] focus:outline-none"
                     >
                       <option value="">None (standalone update)</option>
                       {articles
@@ -325,7 +335,7 @@ export default function LiveBlogsPage() {
                   </FormField>
                   <button
                     type="submit"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white hover:bg-cobalt-dark cursor-pointer"
+                    className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white hover:bg-[#BA8726] cursor-pointer"
                   >
                     <Plus className="h-4 w-4" />
                     Add Update
@@ -335,11 +345,11 @@ export default function LiveBlogsPage() {
             </section>
 
             {/* Timeline Entries */}
-            <section className="rounded-2xl border border-border bg-white p-5">
-              <h3 className="text-[14.5px] font-bold text-ink border-b border-border pb-3">
+            <section className="rounded-[20px] bg-white p-5 sm:p-6 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+              <h3 className="text-[14.5px] font-bold text-[#243332] border-b border-dashed border-[#CEDCDA] pb-3">
                 Published Timeline Updates ({activeBlog.updates.length})
               </h3>
-              <ol className="mt-4 space-y-4">
+              <ol className="mt-4 divide-y divide-dashed divide-[#CEDCDA]">
                 {activeBlog.updates.map((upd, idx) => {
                   const related = upd.relatedArticleId
                     ? articles.find((a) => a.id === upd.relatedArticleId)
@@ -347,15 +357,15 @@ export default function LiveBlogsPage() {
                   return (
                     <li
                       key={upd.id}
-                      className="relative rounded-xl border border-border bg-canvas/50 p-4"
+                      className="relative py-4 first:pt-1 last:pb-1"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cobalt tabular-nums">
-                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#BA8726] tabular-nums">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#D49E35]" />
                             {formatDateTime(upd.timestamp)}
                           </span>
-                          <h4 className="mt-1 text-[15px] font-bold text-ink">
+                          <h4 className="mt-1 text-[15px] font-bold text-[#243332]">
                             {upd.title}
                           </h4>
                         </div>
@@ -367,7 +377,7 @@ export default function LiveBlogsPage() {
                             }
                             disabled={idx === 0}
                             aria-label="Move update up"
-                            className="rounded p-1 text-muted hover:bg-white disabled:opacity-30 cursor-pointer"
+                            className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#E3ECEB] disabled:opacity-30 cursor-pointer"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
@@ -378,7 +388,7 @@ export default function LiveBlogsPage() {
                             }
                             disabled={idx === activeBlog.updates.length - 1}
                             aria-label="Move update down"
-                            className="rounded p-1 text-muted hover:bg-white disabled:opacity-30 cursor-pointer"
+                            className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#E3ECEB] disabled:opacity-30 cursor-pointer"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
@@ -386,7 +396,7 @@ export default function LiveBlogsPage() {
                             type="button"
                             onClick={() => setEditingUpdate({ ...upd })}
                             aria-label="Edit update"
-                            className="rounded p-1 text-muted hover:bg-white hover:text-cobalt cursor-pointer"
+                            className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#E3ECEB] hover:text-[#3D5251] cursor-pointer"
                           >
                             <Edit3 className="h-3.5 w-3.5" />
                           </button>
@@ -394,19 +404,19 @@ export default function LiveBlogsPage() {
                             type="button"
                             onClick={() => setDeleteUpdateTarget(upd)}
                             aria-label="Delete update"
-                            className="rounded p-1 text-muted hover:bg-rose-50 hover:text-danger cursor-pointer"
+                            className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#FBECE9] hover:text-[#C95D4E] cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
-                      <p className="mt-2 text-[13.5px] leading-relaxed text-slate-700">
+                      <p className="mt-2 text-[13.5px] leading-relaxed text-[#566A68]">
                         {upd.body}
                       </p>
                       {related && (
                         <Link
                           href={`/admin/articles/${related.id}/edit`}
-                          className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-2.5 py-1 text-[12px] font-semibold text-cobalt hover:bg-cobalt-soft/40"
+                          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#E3ECEB] px-3 py-1 text-[12px] font-bold text-[#3D5251] hover:bg-[#D49E35] hover:text-white transition-colors"
                         >
                           <FileText className="h-3.5 w-3.5" />
                           Related: {related.title}
@@ -431,7 +441,7 @@ export default function LiveBlogsPage() {
           aria-label="Create Live Blog"
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-border bg-white p-6 shadow-2xl"
+            className="w-full max-w-lg rounded-lg border border-border bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
@@ -556,7 +566,7 @@ export default function LiveBlogsPage() {
           aria-label="Edit Live Blog"
         >
           <div
-            className="w-full max-w-lg rounded-2xl border border-border bg-white p-6 shadow-2xl"
+            className="w-full max-w-lg rounded-lg border border-border bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-border pb-3">
@@ -662,7 +672,7 @@ export default function LiveBlogsPage() {
           aria-label="Edit Live Update"
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-border bg-white p-6 shadow-2xl"
+            className="w-full max-w-md rounded-lg border border-border bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-[16px] font-bold text-ink">Edit Timeline Update</h2>

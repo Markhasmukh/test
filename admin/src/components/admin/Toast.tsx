@@ -75,26 +75,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={toast.id}
               role="status"
               className={cn(
-                "pointer-events-auto flex items-start gap-3 rounded-xl border bg-white p-3.5 shadow-[0_14px_34px_-12px_rgba(17,24,39,0.28)] transition-all",
-                toast.variant === "success" && "border-emerald-200",
-                toast.variant === "error" && "border-rose-200",
-                toast.variant === "info" && "border-cobalt/25"
+                "pointer-events-auto flex items-start gap-3 rounded-[16px] bg-[#3D5251] p-3.5 text-white shadow-[0_18px_38px_-12px_rgba(36,51,50,0.45)] transition-all"
               )}
             >
               <div
                 className={cn(
-                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-                  toast.variant === "success" && "bg-emerald-50 text-success",
-                  toast.variant === "error" && "bg-rose-50 text-danger",
-                  toast.variant === "info" && "bg-cobalt-soft text-cobalt"
+                  "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
+                  toast.variant === "success" && "bg-[#D49E35] text-white",
+                  toast.variant === "error" && "bg-[#C95D4E] text-white",
+                  toast.variant === "info" && "bg-[#E3ECEB] text-[#3D5251]"
                 )}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-semibold text-ink">{toast.title}</p>
+                <p className="text-[13px] font-semibold text-white">{toast.title}</p>
                 {toast.description && (
-                  <p className="mt-0.5 text-[12px] leading-snug text-muted">
+                  <p className="mt-0.5 text-[12px] leading-snug text-[#BFD0CE]">
                     {toast.description}
                   </p>
                 )}

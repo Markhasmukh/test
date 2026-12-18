@@ -18,6 +18,11 @@ export interface ArticleSection {
     title: string;
     body: string;
   };
+  alsoRead?: {
+    mode: "manual" | "auto";
+    slug?: string;
+    title?: string;
+  };
 }
 
 export interface ArticleFaq {

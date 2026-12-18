@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { FormField } from "@/components/admin/FormField";
 import { cn } from "@/lib/utils";
 import type { CategorySlug, HomepageConfig } from "@/types/admin";
@@ -73,37 +74,43 @@ export default function HomepageManagementPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-ink">
-            Homepage Curation
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Arrange featured hero stories, trending sidebar picks, category bands, and newsletter callouts without altering the public design.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleSave}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-cobalt-dark self-start sm:self-auto cursor-pointer"
-        >
-          <Save className="h-4 w-4" aria-hidden="true" />
-          <span>Save Homepage Layout</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Front Page Curation"
+        eyebrowColor="#D49E35"
+        title="Homepage Management"
+        description="Curate hero slides, trending stories, category bands, and newsletter placement without altering public layout code."
+        statsStrip={[
+          { label: "Hero Slides", value: activeHeroArticles.length, dotColor: "#D49E35" },
+          { label: "Trending Picks", value: activeTrendingArticles.length, dotColor: "#3D5251" },
+          {
+            label: "Active Sections",
+            value: config.categorySections.filter((s) => s.enabled).length,
+            dotColor: "#2F7D75",
+          },
+        ]}
+        actions={
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+          >
+            <Save className="h-4 w-4" aria-hidden="true" />
+            <span>Save Homepage Layout</span>
+          </button>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_440px]">
         {/* Left: Configuration Controls */}
         <div className="space-y-5">
           {/* 1. Hero Section */}
-          <section className="rounded-2xl border border-border bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <section className="rounded-[20px] bg-white p-5 space-y-4 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#CEDCDA] pb-3">
               <div>
-                <h2 className="text-[15.5px] font-bold text-ink">
+                <h2 className="text-[15.5px] font-bold text-[#243332]">
                   Hero Carousel Slides
                 </h2>
-                <p className="text-[12px] text-muted">
+                <p className="text-[12px] text-[#6C7E7C]">
                   Featured articles rotated in the lead homepage carousel.
                 </p>
               </div>
@@ -112,7 +119,7 @@ export default function HomepageManagementPage() {
                   aria-label="Add article to hero"
                   value={addHeroId}
                   onChange={(e) => setAddHeroId(e.target.value)}
-                  className="h-8 max-w-[210px] rounded-lg border border-border bg-white px-2.5 text-[12px] text-ink"
+                  className="h-9 max-w-[210px] rounded-full bg-[#E3ECEB] px-3.5 text-[12px] font-semibold text-[#243332] focus:outline-none"
                 >
                   <option value="">Select article to add...</option>
                   {publishedArticles
@@ -139,14 +146,14 @@ export default function HomepageManagementPage() {
                     }));
                     setAddHeroId("");
                   }}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg bg-cobalt-soft px-2.5 text-[12px] font-semibold text-cobalt disabled:opacity-40 cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1 rounded-full bg-[#3D5251] px-3.5 text-[12px] font-bold text-white disabled:opacity-40 cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add
+                  <Plus className="h-3.5 w-3.5 text-[#D49E35]" /> Add
                 </button>
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="divide-y divide-dashed divide-[#CEDCDA]">
               {config.heroItems.map((slot, idx) => {
                 const art = getArticle(slot.articleId);
                 if (!art) return null;
@@ -154,17 +161,15 @@ export default function HomepageManagementPage() {
                   <div
                     key={slot.articleId}
                     className={cn(
-                      "flex items-center justify-between gap-3 rounded-xl border p-2.5",
-                      slot.enabled
-                        ? "border-border bg-white"
-                        : "border-border/60 bg-canvas/60 opacity-65"
+                      "flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1",
+                      !slot.enabled && "opacity-55"
                     )}
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-cobalt-soft text-[11px] font-bold text-cobalt tabular-nums">
+                      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#3D5251] text-[11px] font-bold text-[#D49E35] tabular-nums">
                         {idx + 1}
                       </span>
-                      <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-lg border border-border bg-slate-100">
+                      <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[#E3ECEB]">
                         <Image
                           src={art.featuredImage}
                           alt={art.title}
@@ -174,10 +179,10 @@ export default function HomepageManagementPage() {
                         />
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-ink">
+                        <p className="truncate text-[13px] font-bold text-[#243332]">
                           {art.title}
                         </p>
-                        <p className="text-[11px] text-muted">{art.subtopic}</p>
+                        <p className="text-[11px] text-[#6C7E7C]">{art.subtopic}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
@@ -249,13 +254,13 @@ export default function HomepageManagementPage() {
           </section>
 
           {/* 2. Trending This Week */}
-          <section className="rounded-2xl border border-border bg-white p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <section className="rounded-[20px] bg-white p-5 space-y-4 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-[#CEDCDA] pb-3">
               <div>
-                <h2 className="text-[15.5px] font-bold text-ink">
+                <h2 className="text-[15.5px] font-bold text-[#243332]">
                   Trending This Week
                 </h2>
-                <p className="text-[12px] text-muted">
+                <p className="text-[12px] text-[#6C7E7C]">
                   Right-hand top stories column beside the Hero Carousel.
                 </p>
               </div>
@@ -264,7 +269,7 @@ export default function HomepageManagementPage() {
                   aria-label="Add trending article"
                   value={addTrendId}
                   onChange={(e) => setAddTrendId(e.target.value)}
-                  className="h-8 max-w-[210px] rounded-lg border border-border bg-white px-2.5 text-[12px] text-ink"
+                  className="h-9 max-w-[210px] rounded-full bg-[#E3ECEB] px-3.5 text-[12px] font-semibold text-[#243332] focus:outline-none"
                 >
                   <option value="">Select article to add...</option>
                   {publishedArticles
@@ -386,8 +391,8 @@ export default function HomepageManagementPage() {
 
           {/* 3. Latest Articles + 4. Explore in Depth */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <section className="rounded-2xl border border-border bg-white p-5 space-y-3.5">
-              <h2 className="text-[15.5px] font-bold text-ink border-b border-border pb-2.5">
+            <section className="rounded-[20px] bg-white p-5 space-y-3.5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+              <h2 className="text-[15.5px] font-bold text-[#243332] border-b border-dashed border-[#CEDCDA] pb-2.5">
                 Latest Articles Grid
               </h2>
               <FormField label="Section Title" htmlFor="hp-latest-title">
@@ -401,7 +406,7 @@ export default function HomepageManagementPage() {
                       latestSection: { ...p.latestSection, title: e.target.value },
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
                 />
               </FormField>
               <FormField label="Article Count" htmlFor="hp-latest-count">
@@ -421,10 +426,10 @@ export default function HomepageManagementPage() {
                       },
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink tabular-nums focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] tabular-nums focus:outline-none"
                 />
               </FormField>
-              <label className="flex items-center justify-between rounded-xl border border-border bg-canvas/50 px-3 py-2 text-[12.5px] font-semibold text-ink cursor-pointer">
+              <label className="flex items-center justify-between rounded-full bg-[#F5F8F8] px-4 py-2.5 text-[12.5px] font-semibold text-[#243332] cursor-pointer">
                 <span>Show Category Filter Pills</span>
                 <input
                   type="checkbox"
@@ -438,14 +443,14 @@ export default function HomepageManagementPage() {
                       },
                     }))
                   }
-                  className="h-4 w-4 accent-cobalt"
+                  className="h-4 w-4 accent-[#D49E35]"
                 />
               </label>
             </section>
 
-            <section className="rounded-2xl border border-border bg-white p-5 space-y-3.5">
-              <div className="flex items-center justify-between border-b border-border pb-2.5">
-                <h2 className="text-[15.5px] font-bold text-ink">
+            <section className="rounded-[20px] bg-white p-5 space-y-3.5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+              <div className="flex items-center justify-between border-b border-dashed border-[#CEDCDA] pb-2.5">
+                <h2 className="text-[15.5px] font-bold text-[#243332]">
                   Explore in Depth
                 </h2>
                 <button
@@ -460,10 +465,10 @@ export default function HomepageManagementPage() {
                     }))
                   }
                   className={cn(
-                    "rounded-full px-2.5 py-0.5 text-[11px] font-bold cursor-pointer",
+                    "rounded-full px-3 py-0.5 text-[11px] font-bold cursor-pointer",
                     config.exploreInDepth.visible
-                      ? "bg-emerald-50 text-success"
-                      : "bg-slate-100 text-muted"
+                      ? "bg-[#E5F2EE] text-[#266B62]"
+                      : "bg-[#E3ECEB] text-[#6C7E7C]"
                   )}
                 >
                   {config.exploreInDepth.visible ? "Visible" : "Hidden"}
@@ -475,9 +480,9 @@ export default function HomepageManagementPage() {
                   return (
                     <div
                       key={slug}
-                      className="flex items-center justify-between rounded-lg border border-border px-2.5 py-1.5 text-[12.5px]"
+                      className="flex items-center justify-between rounded-full bg-[#F5F8F8] px-3.5 py-1.5 text-[12.5px]"
                     >
-                      <span className="flex items-center gap-2 font-semibold text-ink">
+                      <span className="flex items-center gap-2 font-semibold text-[#243332]">
                         <span
                           className="h-2.5 w-2.5 rounded-full"
                           style={{ backgroundColor: cat?.accentHex }}
@@ -501,7 +506,7 @@ export default function HomepageManagementPage() {
                             }))
                           }
                           disabled={idx === 0}
-                          className="rounded p-1 text-muted hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                          className="rounded-full p-1 text-[#6C7E7C] hover:bg-white disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowUp className="h-3 w-3" />
                         </button>
@@ -523,7 +528,7 @@ export default function HomepageManagementPage() {
                           disabled={
                             idx === config.exploreInDepth.categoryOrder.length - 1
                           }
-                          className="rounded p-1 text-muted hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                          className="rounded-full p-1 text-[#6C7E7C] hover:bg-white disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowDown className="h-3 w-3" />
                         </button>
@@ -536,8 +541,8 @@ export default function HomepageManagementPage() {
           </div>
 
           {/* 5. Category Sections Order & Visibility */}
-          <section className="rounded-2xl border border-border bg-white p-5 space-y-3.5">
-            <h2 className="text-[15.5px] font-bold text-ink border-b border-border pb-2.5">
+          <section className="rounded-[20px] bg-white p-5 space-y-3.5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+            <h2 className="text-[15.5px] font-bold text-[#243332] border-b border-dashed border-[#CEDCDA] pb-2.5">
               Category Sections Display Order
             </h2>
             <div className="space-y-2">
@@ -547,8 +552,8 @@ export default function HomepageManagementPage() {
                   <div
                     key={sec.slug}
                     className={cn(
-                      "flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3",
-                      sec.enabled ? "border-border bg-white" : "border-border/60 bg-canvas/60 opacity-65"
+                      "flex flex-wrap items-center justify-between gap-3 rounded-[16px] p-3",
+                      sec.enabled ? "bg-[#F5F8F8]" : "bg-[#EDF2F2] opacity-60"
                     )}
                   >
                     <div className="flex items-center gap-2.5 min-w-[200px]">
@@ -568,11 +573,11 @@ export default function HomepageManagementPage() {
                             ),
                           }))
                         }
-                        className="h-8 rounded-lg border border-border px-2.5 text-[13px] font-semibold text-ink focus:border-cobalt focus:outline-none"
+                        className="h-8 rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#243332] focus:outline-none"
                       />
                     </div>
                     <div className="flex items-center gap-2">
-                      <label className="text-[11.5px] text-muted flex items-center gap-1.5">
+                      <label className="text-[11.5px] text-[#6C7E7C] flex items-center gap-1.5">
                         Stories:
                         <input
                           type="number"
@@ -589,7 +594,7 @@ export default function HomepageManagementPage() {
                               ),
                             }))
                           }
-                          className="h-7 w-14 rounded-md border border-border px-2 text-center text-[12px] font-semibold text-ink tabular-nums"
+                          className="h-7 w-14 rounded-full bg-white px-2 text-center text-[12px] font-semibold text-[#243332] tabular-nums"
                         />
                       </label>
                       <button
@@ -601,7 +606,7 @@ export default function HomepageManagementPage() {
                           }))
                         }
                         disabled={idx === 0}
-                        className="rounded p-1.5 text-muted hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                        className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-white disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
@@ -614,7 +619,7 @@ export default function HomepageManagementPage() {
                           }))
                         }
                         disabled={idx === config.categorySections.length - 1}
-                        className="rounded p-1.5 text-muted hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                        className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-white disabled:opacity-30 cursor-pointer"
                       >
                         <ArrowDown className="h-3.5 w-3.5" />
                       </button>
@@ -629,10 +634,10 @@ export default function HomepageManagementPage() {
                           }))
                         }
                         className={cn(
-                          "rounded-lg px-2.5 py-1 text-[11px] font-bold cursor-pointer",
+                          "rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer",
                           sec.enabled
-                            ? "bg-emerald-50 text-success"
-                            : "bg-slate-100 text-muted"
+                            ? "bg-[#E5F2EE] text-[#266B62]"
+                            : "bg-white text-[#6C7E7C]"
                         )}
                       >
                         {sec.enabled ? "Enabled" : "Disabled"}
@@ -645,9 +650,9 @@ export default function HomepageManagementPage() {
           </section>
 
           {/* 6. Newsletter Banner */}
-          <section className="rounded-2xl border border-border bg-white p-5 space-y-3.5">
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
-              <h2 className="text-[15.5px] font-bold text-ink">
+          <section className="rounded-[20px] bg-white p-5 space-y-3.5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+            <div className="flex items-center justify-between border-b border-dashed border-[#CEDCDA] pb-2.5">
+              <h2 className="text-[15.5px] font-bold text-[#243332]">
                 Newsletter Banner
               </h2>
               <button
@@ -662,10 +667,10 @@ export default function HomepageManagementPage() {
                   }))
                 }
                 className={cn(
-                  "rounded-full px-2.5 py-0.5 text-[11px] font-bold cursor-pointer",
+                  "rounded-full px-3 py-0.5 text-[11px] font-bold cursor-pointer",
                   config.newsletterBanner.enabled
-                    ? "bg-emerald-50 text-success"
-                    : "bg-slate-100 text-muted"
+                    ? "bg-[#E5F2EE] text-[#266B62]"
+                    : "bg-[#E3ECEB] text-[#6C7E7C]"
                 )}
               >
                 {config.newsletterBanner.enabled ? "Enabled" : "Hidden"}
@@ -686,7 +691,7 @@ export default function HomepageManagementPage() {
                       },
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
                 />
               </FormField>
               <FormField label="CTA Button Label" htmlFor="nl-cta">
@@ -703,7 +708,7 @@ export default function HomepageManagementPage() {
                       },
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
                 />
               </FormField>
             </div>
@@ -721,7 +726,7 @@ export default function HomepageManagementPage() {
                     },
                   }))
                 }
-                className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
               />
             </FormField>
           </section>
@@ -729,12 +734,12 @@ export default function HomepageManagementPage() {
 
         {/* Right: Faithful Miniature Public Homepage Preview */}
         <aside className="space-y-4">
-          <div className="sticky top-20 overflow-hidden rounded-2xl border border-border bg-white shadow-sm">
-            <div className="flex items-center justify-between bg-navy px-4 py-3 text-white">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan">
+          <div className="sticky top-20 overflow-hidden rounded-[20px] bg-white shadow-[0_12px_32px_-12px_rgba(36,51,50,0.2)]">
+            <div className="flex items-center justify-between bg-[#3D5251] px-4 py-3.5 text-white">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#D49E35]">
                 Live Homepage Wireframe Preview
               </span>
-              <span className="text-[11px] text-slate-300">klientyora.com</span>
+              <span className="text-[11px] text-[#BFD0CE]">klientyora.com</span>
             </div>
 
             <div className="max-h-[calc(100vh-170px)] overflow-y-auto bg-public-paper p-4 space-y-4 text-public-ink admin-scrollbar">

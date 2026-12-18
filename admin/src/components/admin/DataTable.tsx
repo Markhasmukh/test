@@ -46,19 +46,19 @@ export function DataTable<T>({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-2xl border border-border bg-white shadow-[0_1px_2px_rgba(17,24,39,0.03)]",
+        "overflow-hidden rounded-[18px] bg-white shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]",
         className
       )}
     >
       <div className="overflow-x-auto admin-scrollbar">
         <table className="w-full min-w-[780px] border-collapse text-left">
           <thead>
-            <tr className="border-b border-border bg-canvas/80">
+            <tr className="border-b border-dashed border-[#CEDCDA] bg-[#F6FAF9]">
               {columns.map((col) => (
                 <th
                   key={col.key}
                   className={cn(
-                    "px-4 py-3 text-[11px] font-bold uppercase tracking-[0.06em] text-muted whitespace-nowrap",
+                    "px-5 py-3.5 text-[10.5px] font-bold uppercase tracking-[0.11em] text-[#6C7E7C] whitespace-nowrap",
                     col.align === "right" && "text-right",
                     col.align === "center" && "text-center",
                     col.headerClassName
@@ -69,17 +69,17 @@ export function DataTable<T>({
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-border/80">
+          <tbody className="divide-y divide-dashed divide-[#CEDCDA]">
             {data.map((row) => (
               <tr
                 key={getRowKey(row)}
-                className="group transition-colors hover:bg-cobalt-soft/25"
+                className="group transition-colors hover:bg-[#F5F9F8]"
               >
                 {columns.map((col) => (
                   <td
                     key={col.key}
                     className={cn(
-                      "px-4 py-3.5 text-[13px] text-ink align-middle",
+                      "px-5 py-3.5 text-[13px] text-[#243332] align-middle",
                       col.align === "right" && "text-right",
                       col.align === "center" && "text-center",
                       col.cellClassName

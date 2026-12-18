@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { FormField } from "@/components/admin/FormField";
 import { AuthorAvatar } from "@/components/admin/AuthorAvatar";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
@@ -93,28 +94,26 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-ink">
-            Publication Settings
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Manage publication identity, visual branding, site navigation, admin profile, and security preferences.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleSaveAll}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-cobalt-dark self-start sm:self-auto cursor-pointer"
-        >
-          <Save className="h-4 w-4" />
-          <span>Save Changes</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Workspace Configuration"
+        eyebrowColor="#D49E35"
+        title="Publication Settings"
+        description="Manage publication identity, Klientyora visual branding, site navigation, admin profile, and security."
+        actions={
+          <button
+            type="button"
+            onClick={handleSaveAll}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+          >
+            <Save className="h-4 w-4" />
+            <span>Save Changes</span>
+          </button>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[248px_minmax(0,1fr)]">
         {/* Grouped Settings Nav */}
-        <aside className="space-y-1 rounded-2xl border border-border bg-white p-2.5 h-fit">
+        <aside className="space-y-1.5 rounded-[20px] bg-[#3D5251] p-3.5 h-fit text-white shadow-[0_14px_34px_-12px_rgba(36,51,50,0.42)]">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = section === item.key;
@@ -124,29 +123,29 @@ export default function SettingsPage() {
                 type="button"
                 onClick={() => setSection(item.key)}
                 className={cn(
-                  "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors cursor-pointer",
+                  "flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-colors cursor-pointer",
                   active
-                    ? "bg-cobalt-soft text-cobalt"
-                    : "text-slate-700 hover:bg-slate-100 hover:text-ink"
+                    ? "bg-[#E4ECEB] text-[#243332]"
+                    : "text-[#D9E5E3] hover:bg-white/10 hover:text-white"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className={cn("h-4 w-4 shrink-0", active ? "text-[#D49E35]" : "text-[#BFD0CE]")} />
                 <span>{item.label}</span>
               </button>
             );
           })}
-          <div className="my-2 h-px bg-border" />
+          <div className="my-2 border-t border-dashed border-white/15" />
           <Link
             href="/admin/team"
-            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13px] font-semibold text-slate-700 hover:bg-slate-100 hover:text-ink"
+            className="flex w-full items-center gap-2.5 rounded-full px-4 py-2.5 text-[12.5px] font-bold text-[#F4D078] hover:bg-white/10"
           >
-            <ShieldCheck className="h-4 w-4 shrink-0 text-violet" />
+            <ShieldCheck className="h-4 w-4 shrink-0" />
             <span>Team &amp; Permissions →</span>
           </Link>
         </aside>
 
         {/* Main Settings Panel */}
-        <div className="rounded-2xl border border-border bg-white p-5 sm:p-7 space-y-5">
+        <div className="rounded-[20px] bg-white p-5 sm:p-7 space-y-5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
           {section === "general" && (
             <>
               <h2 className="text-[17px] font-bold text-ink border-b border-border pb-3">

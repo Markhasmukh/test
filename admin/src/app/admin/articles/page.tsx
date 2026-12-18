@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { DataTable, type DataTableColumn } from "@/components/admin/DataTable";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { SearchInput } from "@/components/admin/SearchInput";
@@ -275,9 +276,9 @@ export default function ArticlesListPage() {
               type="button"
               onClick={() => router.push(`/admin/articles/${art.id}/edit`)}
               title="Open & Edit"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-white px-2.5 text-[12px] font-semibold text-ink hover:border-cobalt/40 hover:text-cobalt cursor-pointer"
+              className="inline-flex h-8 items-center gap-1 rounded-full bg-[#D49E35] px-3.5 text-[11px] font-bold uppercase tracking-wider text-white hover:bg-[#BA8726] cursor-pointer"
             >
-              <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Edit3 className="h-3 w-3" aria-hidden="true" />
               <span className="hidden xl:inline">Edit</span>
             </button>
             <button
@@ -285,7 +286,7 @@ export default function ArticlesListPage() {
               onClick={() => setPreviewArticle(art)}
               title="Preview article"
               aria-label={`Preview ${art.title}`}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-muted hover:text-ink cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E3ECEB] text-[#3D5251] hover:bg-[#D5E3E1] cursor-pointer"
             >
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -294,7 +295,7 @@ export default function ArticlesListPage() {
               onClick={() => setOpenMenuId(menuOpen ? null : art.id)}
               aria-label={`More actions for ${art.title}`}
               aria-expanded={menuOpen}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-white text-muted hover:text-ink cursor-pointer"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E3ECEB] text-[#3D5251] hover:bg-[#D5E3E1] cursor-pointer"
             >
               <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -302,7 +303,7 @@ export default function ArticlesListPage() {
             {menuOpen && (
               <div
                 onMouseLeave={() => setOpenMenuId(null)}
-                className="absolute right-0 top-[calc(100%+4px)] z-30 w-44 rounded-xl border border-border bg-white p-1.5 text-left shadow-xl"
+                className="absolute right-0 top-[calc(100%+4px)] z-30 w-44 rounded-[16px] bg-white p-1.5 text-left shadow-[0_14px_30px_-8px_rgba(36,51,50,0.22)] ring-1 ring-[#D3DFDD]"
               >
                 <button
                   type="button"
@@ -386,36 +387,40 @@ export default function ArticlesListPage() {
   return (
     <div className="space-y-5">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-ink">
-            Articles
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Create, organize and manage your publication content.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setImportOpen(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3.5 text-[12.5px] font-semibold text-ink hover:bg-slate-50 cursor-pointer"
-          >
-            <Upload className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-            <span>Import Articles</span>
-          </button>
-          <Link
-            href="/admin/articles/new"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-cobalt-dark transition-colors"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>Create Article</span>
-          </Link>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Editorial Queue"
+        eyebrowColor="#D49E35"
+        title="Articles"
+        description="Create, organize, schedule, and review Klientyora publication stories."
+        statsStrip={[
+          { label: "Published", value: counts.published, dotColor: "#2F7D75" },
+          { label: "Drafts", value: counts.draft, dotColor: "#7A8E8C" },
+          { label: "Scheduled", value: counts.scheduled, dotColor: "#D49E35" },
+          { label: "In Review", value: counts.in_review, dotColor: "#BA8726" },
+        ]}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => setImportOpen(true)}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#E3ECEB] px-4 text-[12px] font-bold text-[#3D5251] hover:bg-[#D4E2E0] cursor-pointer"
+            >
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Import Articles</span>
+            </button>
+            <Link
+              href="/admin/articles/new"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] transition-colors"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>Create Article</span>
+            </Link>
+          </>
+        }
+      />
 
       {/* Status Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar border-b border-border pb-2">
+      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-white p-1.5 shadow-[0_6px_18px_-8px_rgba(36,51,50,0.12)]">
         {tabs.map((tab) => {
           const active = statusTab === tab.key;
           return (
@@ -427,17 +432,17 @@ export default function ArticlesListPage() {
                 resetPage();
               }}
               className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12.5px] font-semibold whitespace-nowrap transition-colors cursor-pointer",
+                "inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[11.5px] font-bold uppercase tracking-wider whitespace-nowrap transition-all cursor-pointer",
                 active
-                  ? "bg-navy text-white"
-                  : "bg-white border border-border text-muted hover:text-ink"
+                  ? "bg-[#3D5251] text-white"
+                  : "text-[#566A68] hover:text-[#243332]"
               )}
             >
               <span>{tab.label}</span>
               <span
                 className={cn(
-                  "rounded-full px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums",
-                  active ? "bg-white/20 text-white" : "bg-canvas text-ink"
+                  "rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums",
+                  active ? "bg-[#D49E35] text-white" : "bg-[#E3ECEB] text-[#3D5251]"
                 )}
               >
                 {tab.count}
@@ -448,7 +453,7 @@ export default function ArticlesListPage() {
       </div>
 
       {/* Filter Bar */}
-      <div className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-border bg-white p-3.5">
+      <div className="flex flex-wrap items-center gap-2.5 rounded-[18px] bg-white p-4 shadow-[0_8px_24px_-10px_rgba(36,51,50,0.12)]">
         <SearchInput
           value={search}
           onChange={(v) => {
@@ -620,15 +625,15 @@ export default function ArticlesListPage() {
           aria-label="Import Articles (Demo)"
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-border bg-white p-6 shadow-2xl"
+            className="w-full max-w-md rounded-[22px] bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-[16px] font-bold text-ink">
+                <h2 className="text-[16px] font-bold text-[#243332]">
                   Import Article Bundle (Demo)
                 </h2>
-                <p className="mt-0.5 text-[12px] text-muted">
+                <p className="mt-0.5 text-[12px] text-[#6C7E7C]">
                   Simulate importing a structured JSON or Markdown story into Drafts.
                 </p>
               </div>
@@ -636,14 +641,14 @@ export default function ArticlesListPage() {
                 type="button"
                 onClick={() => setImportOpen(false)}
                 aria-label="Close import modal"
-                className="rounded-lg p-1 text-muted hover:bg-slate-100 cursor-pointer"
+                className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#E3ECEB] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <form onSubmit={handleImportSubmit} className="mt-4 space-y-3.5">
               <div>
-                <label className="block text-[12px] font-semibold text-ink mb-1">
+                <label className="block text-[12px] font-semibold text-[#243332] mb-1.5">
                   Source Format
                 </label>
                 <div className="grid grid-cols-2 gap-2">
@@ -653,10 +658,10 @@ export default function ArticlesListPage() {
                       type="button"
                       onClick={() => setImportFormat(fmt)}
                       className={cn(
-                        "rounded-lg border px-3 py-2 text-[12.5px] font-semibold uppercase cursor-pointer",
+                        "rounded-full px-3 py-2 text-[12px] font-bold uppercase tracking-wider cursor-pointer transition-colors",
                         importFormat === fmt
-                          ? "border-cobalt bg-cobalt-soft text-cobalt"
-                          : "border-border text-muted hover:text-ink"
+                          ? "bg-[#3D5251] text-white"
+                          : "bg-[#E3ECEB] text-[#566A68] hover:text-[#243332]"
                       )}
                     >
                       {fmt}
@@ -667,7 +672,7 @@ export default function ArticlesListPage() {
               <div>
                 <label
                   htmlFor="import-title"
-                  className="block text-[12px] font-semibold text-ink mb-1"
+                  className="block text-[12px] font-semibold text-[#243332] mb-1.5"
                 >
                   Article Headline
                 </label>
@@ -677,13 +682,13 @@ export default function ArticlesListPage() {
                   value={importTitle}
                   onChange={(e) => setImportTitle(e.target.value)}
                   placeholder="e.g. Evaluating Inference Latency Across Edge Clusters"
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
                 />
               </div>
               <div>
                 <label
                   htmlFor="import-category"
-                  className="block text-[12px] font-semibold text-ink mb-1"
+                  className="block text-[12px] font-semibold text-[#243332] mb-1.5"
                 >
                   Target Category
                 </label>
@@ -691,7 +696,7 @@ export default function ArticlesListPage() {
                   id="import-category"
                   value={importCategory}
                   onChange={(e) => setImportCategory(e.target.value as CategorySlug)}
-                  className="h-9 w-full rounded-lg border border-border bg-white px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] font-semibold text-[#243332] focus:outline-none"
                 >
                   {categories.map((c) => (
                     <option key={c.slug} value={c.slug}>
@@ -704,13 +709,13 @@ export default function ArticlesListPage() {
                 <button
                   type="button"
                   onClick={() => setImportOpen(false)}
-                  className="h-9 rounded-lg border border-border px-4 text-[12.5px] font-semibold text-ink hover:bg-slate-50 cursor-pointer"
+                  className="h-9 rounded-full bg-[#E3ECEB] px-5 text-[12.5px] font-bold text-[#3D5251] hover:bg-[#D5E3E1] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="h-9 rounded-lg bg-cobalt px-4 text-[12.5px] font-semibold text-white hover:bg-cobalt-dark cursor-pointer"
+                  className="h-9 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
                 >
                   Import as Draft
                 </button>

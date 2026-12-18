@@ -5,24 +5,38 @@
   --font-serif: "Source Serif 4", Georgia, Cambria, "Times New Roman", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-cobalt: #315BFF;
-  --color-cobalt-dark: #2145DB;
-  --color-cobalt-soft: #EAF0FF;
-  --color-navy: #111827;
-  --color-canvas: #F5F7FB;
+  /* Exact Pine, Sage-Mist, Crisp White & Warm Mustard-Gold System */
+  --color-pine: #3D5251;
+  --color-pine-dark: #314342;
+  --color-pine-deeper: #263635;
+  --color-sage-frame: #C8D9D7;
+  --color-canvas: #E4ECEB;
+  --color-sage-pill: #E3ECEB;
   --color-surface: #FFFFFF;
-  --color-ink: #182033;
-  --color-muted: #778196;
-  --color-border: #E7EAF1;
+  --color-ink: #243332;
+  --color-muted: #6C7E7C;
+  --color-border: #D3DFDD;
 
-  --color-violet: #8157E8;
-  --color-teal: #12A594;
-  --color-cyan: #24B8D8;
-  --color-amber: #E8A23B;
-  --color-coral: #F07868;
-  --color-success: #16A36A;
-  --color-warning: #D99524;
-  --color-danger: #DC5555;
+  --color-gold: #D49E35;
+  --color-gold-dark: #BA8726;
+  --color-gold-soft: #FBF4E4;
+
+  /* Mapped semantic aliases so existing utility classes harmonize naturally */
+  --color-cobalt: #3D5251;
+  --color-cobalt-dark: #2F4140;
+  --color-cobalt-soft: #E4ECEB;
+  --color-navy: #3D5251;
+  --color-navy-elevated: #314342;
+
+  --color-violet: #5B6E6C;
+  --color-teal: #2F7D75;
+  --color-cyan: #5CA49E;
+  --color-amber: #D49E35;
+  --color-coral: #C96A5B;
+  --color-success: #2B8A5E;
+  --color-warning: #D49E35;
+  --color-danger: #C94D4D;
+
   --color-public-ink: #14141A;
   --color-public-paper: #F7F4EC;
   --color-public-crimson: #A50E24;
@@ -50,8 +64,8 @@
   }
 
   body {
-    background-color: #F5F7FB;
-    color: #182033;
+    background-color: #E4ECEB;
+    color: #243332;
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
@@ -59,14 +73,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid #315BFF;
+    outline: 2px solid #D49E35;
     outline-offset: 2px;
   }
 }
 
 .admin-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: #CBD5E1 transparent;
+  scrollbar-color: #B6C7C5 transparent;
 }
 .admin-scrollbar::-webkit-scrollbar {
   width: 6px;
@@ -76,11 +90,23 @@
   background: transparent;
 }
 .admin-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #CBD5E1;
+  background-color: #B6C7C5;
   border-radius: 9999px;
 }
 .admin-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #94A3B8;
+  background-color: #8CA3A0;
+}
+
+.sidebar-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.2);
+  border-radius: 9999px;
 }
 
 .no-scrollbar::-webkit-scrollbar {

@@ -4,15 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
-  ExternalLink,
-  FileText,
-  Globe,
-  ImagePlus,
-  MapPin,
-  Plus,
-  Save,
-  X,
+  ArrowLeft, ExternalLink, FileText, Globe, ImagePlus, MapPin, Plus, Save, X,
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
@@ -67,19 +59,19 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
   const [form, setForm] = useState<Omit<AdminAuthor, "id" | "joinedAt">>(() =>
     existing
       ? {
-          slug: existing.slug,
-          name: existing.name,
-          role: existing.role,
-          avatar: existing.avatar,
-          bio: existing.bio,
-          expertise: [...existing.expertise],
-          topicsCovered: [...existing.topicsCovered],
-          location: existing.location,
-          status: existing.status,
-          socialLinks: { ...existing.socialLinks },
-          seoTitle: existing.seoTitle,
-          metaDescription: existing.metaDescription,
-        }
+        slug: existing.slug,
+        name: existing.name,
+        role: existing.role,
+        avatar: existing.avatar,
+        bio: existing.bio,
+        expertise: [...existing.expertise],
+        topicsCovered: [...existing.topicsCovered],
+        location: existing.location,
+        status: existing.status,
+        socialLinks: { ...existing.socialLinks },
+        seoTitle: existing.seoTitle,
+        metaDescription: existing.metaDescription,
+      }
       : emptyAuthor()
   );
 
@@ -95,7 +87,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
 
   if (authorId && !existing) {
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-border bg-white p-8 text-center">
+      <div className="mx-auto max-w-xl rounded-lg border border-border bg-white p-8 text-center shadow-sm">
         <h1 className="text-[18px] font-bold text-ink">Author not found</h1>
         <p className="mt-1 text-[13px] text-muted">
           This author profile does not exist in the current demo session ({authors.length} authors loaded).
@@ -169,20 +161,20 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 rounded-[18px] bg-white p-5 shadow-[0_8px_24px_-10px_rgba(36,51,50,0.12)] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Link
             href="/admin/authors"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-white px-3 text-[12.5px] font-semibold text-ink hover:bg-slate-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#E3ECEB] px-3.5 text-[12px] font-bold text-[#3D5251] hover:bg-[#D5E3E1]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Authors
           </Link>
           <div>
-            <h1 className="text-[22px] font-bold tracking-tight text-ink">
+            <h1 className="text-[20px] sm:text-[22px] font-extrabold tracking-tight text-[#243332]">
               {isEditMode ? `Edit Author · ${form.name}` : "Add New Author"}
             </h1>
-            <p className="text-[12.5px] text-muted">
+            <p className="text-[12.5px] text-[#6C7E7C]">
               Editorial byline, domain expertise, social verification, and author SEO.
             </p>
           </div>
@@ -190,7 +182,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
         <button
           type="button"
           onClick={handleSave}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-cobalt-dark cursor-pointer"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
         >
           <Save className="h-4 w-4" />
           <span>{isEditMode ? "Save Author Profile" : "Create Author"}</span>
@@ -198,7 +190,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-medium text-danger">
+        <div className="rounded-[16px] bg-[#FBECE9] px-4 py-3 text-[13px] font-medium text-[#C95D4E]">
           {error}
         </div>
       )}
@@ -207,8 +199,8 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
         {/* Form Columns */}
         <form onSubmit={handleSave} className="space-y-5">
           {/* Profile */}
-          <section className="rounded-2xl border border-border bg-white p-5 sm:p-6 space-y-4">
-            <h2 className="text-[15px] font-bold text-ink border-b border-border pb-3">
+          <section className="rounded-[20px] bg-white p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-10px_rgba(36,51,50,0.12)]">
+            <h2 className="text-[15px] font-bold text-[#243332] border-b border-dashed border-[#CEDCDA] pb-3">
               Profile Information
             </h2>
 
@@ -219,22 +211,22 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                   <button
                     type="button"
                     onClick={() => setAvatarPickerOpen(true)}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-canvas px-3 text-[12px] font-semibold text-ink hover:bg-slate-100 cursor-pointer"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#E3ECEB] px-3.5 text-[12px] font-bold text-[#3D5251] hover:bg-[#D49E35] hover:text-white transition-colors cursor-pointer"
                   >
-                    <ImagePlus className="h-3.5 w-3.5 text-cobalt" />
+                    <ImagePlus className="h-3.5 w-3.5" />
                     Choose Portrait
                   </button>
                   {form.avatar && (
                     <button
                       type="button"
                       onClick={() => setForm((p) => ({ ...p, avatar: "" }))}
-                      className="inline-flex h-8 items-center rounded-lg border border-border px-2.5 text-[12px] text-muted hover:text-danger cursor-pointer"
+                      className="inline-flex h-9 items-center rounded-full bg-[#FBECE9] px-3 text-[12px] font-semibold text-[#C95D4E] cursor-pointer"
                     >
                       Clear Photo
                     </button>
                   )}
                 </div>
-                <p className="text-[11.5px] text-muted">
+                <p className="text-[11.5px] text-[#6C7E7C]">
                   Uses editorial headshot or automatically falls back to crisp typographic initials.
                 </p>
               </div>
@@ -248,7 +240,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                   value={form.name}
                   onChange={(e) => handleNameChange(e.target.value)}
                   placeholder="e.g. Elena Vance"
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] font-medium text-[#243332] focus:outline-none focus:ring-2 focus:ring-[#3D5251]/15"
                 />
               </FormField>
 
@@ -262,7 +254,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                     setForm((p) => ({ ...p, slug: slugify(e.target.value) }));
                   }}
                   placeholder="elena-vance"
-                  className="h-9 w-full rounded-lg border border-border px-3 font-mono text-[12.5px] text-cobalt focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 font-mono text-[12.5px] font-bold text-[#3D5251] focus:outline-none focus:ring-2 focus:ring-[#3D5251]/15"
                 />
               </FormField>
 
@@ -273,7 +265,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                   value={form.role}
                   onChange={(e) => setForm((p) => ({ ...p, role: e.target.value }))}
                   placeholder="e.g. Senior Cybersecurity Editor"
-                  className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none focus:ring-2 focus:ring-[#3D5251]/15"
                 />
               </FormField>
 
@@ -287,7 +279,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                       setForm((p) => ({ ...p, location: e.target.value }))
                     }
                     placeholder="London, UK"
-                    className="h-9 w-full rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                    className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none focus:ring-2 focus:ring-[#3D5251]/15"
                   />
                 </FormField>
                 <FormField label="Status" htmlFor="au-status">
@@ -300,7 +292,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                         status: e.target.value as AuthorStatus,
                       }))
                     }
-                    className="h-9 w-full rounded-lg border border-border bg-white px-2.5 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                    className="h-10 w-full rounded-full bg-[#E3ECEB] px-4 text-[13px] font-semibold text-[#243332] focus:outline-none"
                   >
                     <option value="active">Active</option>
                     <option value="guest">Guest</option>
@@ -317,19 +309,19 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                 value={form.bio}
                 onChange={(e) => setForm((p) => ({ ...p, bio: e.target.value }))}
                 placeholder="Background, past engineering or editorial leadership, and technical focus areas..."
-                className="w-full rounded-xl border border-border px-3.5 py-2.5 text-[13.5px] leading-relaxed text-ink focus:border-cobalt focus:outline-none"
+                className="w-full rounded-[16px] bg-[#E3ECEB] px-4 py-3 text-[13.5px] leading-relaxed text-[#243332] focus:outline-none focus:ring-2 focus:ring-[#3D5251]/15"
               />
             </FormField>
           </section>
 
           {/* Expertise & Topics */}
-          <section className="rounded-2xl border border-border bg-white p-5 sm:p-6 space-y-4">
-            <h2 className="text-[15px] font-bold text-ink border-b border-border pb-3">
+          <section className="rounded-[20px] bg-white p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-10px_rgba(36,51,50,0.12)]">
+            <h2 className="text-[15px] font-bold text-[#243332] border-b border-dashed border-[#CEDCDA] pb-3">
               Expertise &amp; Publication Beats
             </h2>
 
             <div className="space-y-2">
-              <label className="block text-[12px] font-semibold text-ink">
+              <label className="block text-[12px] font-semibold text-[#243332]">
                 Expertise Areas
               </label>
               <div className="flex gap-2">
@@ -344,14 +336,14 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                     }
                   }}
                   placeholder="Add expertise (e.g. Zero-Trust, Go, eBPF)"
-                  className="h-9 flex-1 rounded-lg border border-border px-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
+                  className="h-10 flex-1 rounded-full bg-[#E3ECEB] px-4 text-[13px] text-[#243332] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={addExpertise}
-                  className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-canvas px-3 text-[12.5px] font-semibold text-ink hover:bg-slate-100 cursor-pointer"
+                  className="inline-flex h-10 items-center gap-1 rounded-full bg-[#3D5251] px-4 text-[12px] font-bold text-white hover:bg-[#314342] cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  <Plus className="h-3.5 w-3.5 text-[#D49E35]" />
                   Add
                 </button>
               </div>
@@ -359,7 +351,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                 {form.expertise.map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-cobalt-soft px-3 py-1 text-[12px] font-semibold text-cobalt"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF4E4] px-3 py-1 text-[12px] font-bold text-[#9A6F18]"
                   >
                     {item}
                     <button
@@ -371,7 +363,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                         }))
                       }
                       aria-label={`Remove ${item}`}
-                      className="hover:text-ink cursor-pointer"
+                      className="hover:text-[#243332] cursor-pointer"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -381,7 +373,7 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
             </div>
 
             <div className="space-y-2">
-              <label className="block text-[12px] font-semibold text-ink">
+              <label className="block text-[12px] font-semibold text-[#243332]">
                 Topics Covered
               </label>
               <div className="flex flex-wrap gap-2">
@@ -393,10 +385,10 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                       type="button"
                       onClick={() => toggleTopic(cat.name)}
                       className={cn(
-                        "rounded-xl border px-3 py-1.5 text-[12px] font-semibold transition-colors cursor-pointer",
+                        "rounded-full px-3.5 py-1.5 text-[12px] font-bold transition-colors cursor-pointer",
                         active
-                          ? "border-cobalt bg-cobalt text-white"
-                          : "border-border bg-white text-muted hover:text-ink"
+                          ? "bg-[#3D5251] text-white"
+                          : "bg-[#E3ECEB] text-[#566A68] hover:text-[#243332]"
                       )}
                     >
                       {cat.name}
@@ -408,8 +400,8 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
           </section>
 
           {/* Social Links & SEO */}
-          <section className="rounded-2xl border border-border bg-white p-5 sm:p-6 space-y-4">
-            <h2 className="text-[15px] font-bold text-ink border-b border-border pb-3">
+          <section className="rounded-[20px] bg-white p-5 sm:p-6 space-y-4 shadow-[0_8px_24px_-10px_rgba(36,51,50,0.12)]">
+            <h2 className="text-[15px] font-bold text-[#243332] border-b border-dashed border-[#CEDCDA] pb-3">
               Social Verification &amp; Author SEO
             </h2>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -505,15 +497,15 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
         {/* Right Column: Publication Profile Preview + Author's Articles */}
         <aside className="space-y-5">
           {/* Editorial Profile Preview Card */}
-          <section className="rounded-2xl border border-border bg-white overflow-hidden shadow-xs">
-            <div className="border-b border-border bg-navy px-5 py-3 flex items-center justify-between text-white">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-cyan">
+          <section className="rounded-[20px] bg-white overflow-hidden shadow-[0_10px_28px_-12px_rgba(36,51,50,0.14)]">
+            <div className="bg-[#3D5251] px-5 py-3.5 flex items-center justify-between text-white">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#D49E35]">
                 Public Author Masthead Preview
               </span>
               <StatusBadge status={form.status} />
             </div>
-            <div className="bg-public-paper p-5 text-public-ink">
-              <div className="border-2 border-public-ink bg-white p-5">
+            <div className="bg-[#F5F8F8] p-5 text-public-ink">
+              <div className="rounded-[16px] bg-white p-5 shadow-xs">
                 <div className="flex items-start gap-4">
                   <AuthorAvatar
                     name={form.name || "Author"}
@@ -521,21 +513,21 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                     size="xl"
                   />
                   <div className="min-w-0">
-                    <h3 className="text-[20px] font-bold text-public-ink leading-tight">
+                    <h3 className="text-[20px] font-bold text-[#243332] leading-tight">
                       {form.name || "Author Name"}
                     </h3>
-                    <p className="mt-0.5 text-[13px] font-semibold text-cobalt">
+                    <p className="mt-0.5 text-[13px] font-bold text-[#D49E35]">
                       {form.role || "Editorial Role"}
                     </p>
                     {form.location && (
-                      <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-slate-500">
+                      <p className="mt-1 inline-flex items-center gap-1 text-[12px] text-[#6C7E7C]">
                         <MapPin className="h-3.5 w-3.5" />
                         {form.location}
                       </p>
                     )}
                   </div>
                 </div>
-                <p className="mt-4 text-[13px] leading-relaxed text-slate-700">
+                <p className="mt-4 text-[13px] leading-relaxed text-[#4C5F5D]">
                   {form.bio ||
                     "Author editorial biography preview will appear here as you write."}
                 </p>
@@ -544,32 +536,32 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
                     {form.expertise.map((exp) => (
                       <span
                         key={exp}
-                        className="rounded-full border border-public-ink/25 bg-public-paper px-2.5 py-0.5 text-[11px] font-semibold text-public-ink"
+                        className="rounded-full bg-[#E3ECEB] px-2.5 py-0.5 text-[11px] font-bold text-[#3D5251]"
                       >
                         {exp}
                       </span>
                     ))}
                   </div>
                 )}
-                <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-3 text-[11.5px] font-semibold text-slate-600">
+                <div className="mt-4 flex flex-wrap gap-2 border-t border-dashed border-[#CEDCDA] pt-3 text-[11.5px] font-semibold text-[#6C7E7C]">
                   {form.socialLinks.linkedin && (
                     <span className="inline-flex items-center gap-1">
-                      <ExternalLink className="h-3 w-3" /> LinkedIn
+                      <ExternalLink className="h-3 w-3 text-[#D49E35]" /> LinkedIn
                     </span>
                   )}
                   {form.socialLinks.twitter && (
                     <span className="inline-flex items-center gap-1">
-                      <ExternalLink className="h-3 w-3" /> X
+                      <ExternalLink className="h-3 w-3 text-[#D49E35]" /> X
                     </span>
                   )}
                   {form.socialLinks.github && (
                     <span className="inline-flex items-center gap-1">
-                      <ExternalLink className="h-3 w-3" /> GitHub
+                      <ExternalLink className="h-3 w-3 text-[#D49E35]" /> GitHub
                     </span>
                   )}
                   {form.socialLinks.website && (
                     <span className="inline-flex items-center gap-1">
-                      <Globe className="h-3 w-3" /> Website
+                      <Globe className="h-3 w-3 text-[#D49E35]" /> Website
                     </span>
                   )}
                 </div>
@@ -578,33 +570,33 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
           </section>
 
           {/* Articles Written by Author */}
-          <section className="rounded-2xl border border-border bg-white p-5">
-            <div className="flex items-center justify-between gap-2 pb-3 border-b border-border">
+          <section className="rounded-[20px] bg-white p-5 shadow-[0_10px_28px_-12px_rgba(36,51,50,0.14)]">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-dashed border-[#CEDCDA]">
               <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-cobalt" />
-                <h2 className="text-[14.5px] font-bold text-ink">
+                <FileText className="h-4 w-4 text-[#D49E35]" />
+                <h2 className="text-[14.5px] font-bold text-[#243332]">
                   Articles by {form.name || "Author"} ({authorArticles.length})
                 </h2>
               </div>
             </div>
 
             {authorArticles.length === 0 ? (
-              <p className="py-6 text-center text-[12.5px] text-muted">
+              <p className="py-6 text-center text-[12.5px] text-[#6C7E7C]">
                 No articles assigned to this author yet.
               </p>
             ) : (
-              <ul className="mt-3 space-y-2.5">
+              <ul className="mt-3 divide-y divide-dashed divide-[#CEDCDA]">
                 {authorArticles.map((art) => (
-                  <li key={art.id}>
+                  <li key={art.id} className="py-2.5 first:pt-1 last:pb-1">
                     <Link
                       href={`/admin/articles/${art.id}/edit`}
-                      className="flex items-start justify-between gap-3 rounded-xl border border-border p-3 hover:border-cobalt/40 hover:bg-cobalt-soft/20 transition-colors"
+                      className="flex items-start justify-between gap-3 rounded-[12px] p-2 hover:bg-[#F5F8F8] transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-ink line-clamp-2">
+                        <p className="text-[13px] font-semibold text-[#243332] line-clamp-2">
                           {art.title}
                         </p>
-                        <p className="mt-1 text-[11px] text-muted">
+                        <p className="mt-1 text-[11px] text-[#6C7E7C]">
                           {formatDisplayDate(art.publishedAt)} · {art.readingMinutes} min read
                         </p>
                       </div>

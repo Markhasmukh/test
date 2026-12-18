@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { FormField } from "@/components/admin/FormField";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
 import { cn } from "@/lib/utils";
@@ -41,36 +42,37 @@ export default function SeoManagementPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-ink">
-            SEO Control Centre
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Configure canonical metadata templates, indexing rules, structured JSON-LD defaults, and Open Graph sharing cards.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={handleSave}
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-cobalt px-4 text-[12.5px] font-semibold text-white shadow-sm hover:bg-cobalt-dark self-start sm:self-auto cursor-pointer"
-        >
-          <Save className="h-4 w-4" />
-          <span>Save SEO Settings</span>
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Search & Social Governance"
+        eyebrowColor="#D49E35"
+        title="SEO Control Centre"
+        description="Configure canonical metadata templates, indexing rules, structured JSON-LD defaults, and Open Graph cards."
+        statsStrip={[
+          { label: "Article JSON-LD", value: form.enableArticleJsonLd ? "ON" : "OFF", dotColor: "#2F7D75" },
+          { label: "FAQ Schema", value: form.enableFaqJsonLd ? "ON" : "OFF", dotColor: "#D49E35" },
+        ]}
+        actions={
+          <button
+            type="button"
+            onClick={handleSave}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+          >
+            <Save className="h-4 w-4" />
+            <span>Save SEO Settings</span>
+          </button>
+        }
+      />
 
       {/* Honest Demo Disclaimer */}
-      <div className="flex items-center gap-2.5 rounded-xl border border-border bg-white px-4 py-2.5 text-[12.5px] text-muted">
-        <Info className="h-4 w-4 shrink-0 text-cobalt" />
+      <div className="flex items-center gap-2.5 rounded-[16px] bg-white px-4 py-3 text-[12.5px] text-[#243332] shadow-[0_6px_18px_-8px_rgba(36,51,50,0.12)]">
+        <Info className="h-4 w-4 shrink-0 text-[#D49E35]" />
         <span>
           Metadata previews reflect your local demo settings only and do not trigger live search engine crawling or ranking changes.
         </span>
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-border pb-2">
+      <div className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-white p-1.5 shadow-[0_6px_18px_-8px_rgba(36,51,50,0.12)]">
         {(
           [
             { key: "global", label: "Global SEO", icon: Globe2 },
@@ -87,13 +89,13 @@ export default function SeoManagementPage() {
               type="button"
               onClick={() => setTab(item.key)}
               className={cn(
-                "inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-[12.5px] font-semibold transition-colors cursor-pointer",
+                "inline-flex items-center gap-2 rounded-full px-4 py-2 text-[11.5px] font-bold uppercase tracking-wider transition-all cursor-pointer",
                 active
-                  ? "bg-navy text-white"
-                  : "bg-white border border-border text-muted hover:text-ink"
+                  ? "bg-[#3D5251] text-white"
+                  : "text-[#566A68] hover:text-[#243332]"
               )}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className={cn("h-3.5 w-3.5", active && "text-[#D49E35]")} />
               <span>{item.label}</span>
             </button>
           );
@@ -102,7 +104,7 @@ export default function SeoManagementPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         {/* Main Form Card */}
-        <div className="rounded-2xl border border-border bg-white p-5 sm:p-6 space-y-5">
+        <div className="rounded-[20px] bg-white p-5 sm:p-6 space-y-5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
           {tab === "global" && (
             <>
               <h2 className="text-[16px] font-bold text-ink border-b border-border pb-3">
@@ -393,33 +395,33 @@ export default function SeoManagementPage() {
         </div>
 
         {/* Right Preview Column */}
-        <aside className="space-y-5">
+        <aside className="min-w-0 space-y-5">
           {/* Google Search Snippet */}
-          <section className="rounded-2xl border border-border bg-white p-5">
-            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted mb-3">
-              <Sparkles className="h-3.5 w-3.5 text-cobalt" />
+          <section className="min-w-0 overflow-hidden rounded-[20px] bg-white p-5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6C7E7C] mb-3">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#D49E35]" />
               Search Result Preview
             </p>
-            <div className="rounded-xl border border-border bg-canvas/50 p-4">
-              <p className="text-[12px] text-emerald-700 truncate">
+            <div className="min-w-0 overflow-hidden rounded-[14px] bg-[#F5F8F8] p-4">
+              <p className="text-[12px] text-[#2F7D75] break-words [overflow-wrap:anywhere]">
                 {form.canonicalBaseUrl}
               </p>
-              <p className="mt-0.5 text-[16px] font-semibold text-[#1A0DAB] leading-snug">
+              <p className="mt-0.5 text-[16px] font-semibold text-[#1A0DAB] leading-snug break-words [overflow-wrap:anywhere]">
                 {form.siteTitle}
               </p>
-              <p className="mt-1 text-[12.5px] leading-relaxed text-slate-600 line-clamp-3">
+              <p className="mt-1 text-[12.5px] leading-relaxed text-[#566A68] break-words [overflow-wrap:anywhere]">
                 {form.metaDescription}
               </p>
             </div>
           </section>
 
           {/* Social Share Card */}
-          <section className="rounded-2xl border border-border bg-white p-5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-muted mb-3">
+          <section className="rounded-[20px] bg-white p-5 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6C7E7C] mb-3">
               Open Graph Share Card Preview
             </p>
-            <div className="overflow-hidden rounded-xl border border-border bg-white shadow-xs">
-              <div className="relative aspect-[16/9] w-full bg-slate-900">
+            <div className="overflow-hidden rounded-[16px] bg-[#F5F8F8]">
+              <div className="relative aspect-[16/9] w-full bg-[#314342]">
                 {form.defaultOgImage && (
                   <Image
                     src={form.defaultOgImage}
@@ -431,13 +433,13 @@ export default function SeoManagementPage() {
                 )}
               </div>
               <div className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6C7E7C]">
                   klientyora.com · {form.twitterHandle}
                 </p>
-                <p className="mt-1 text-[14px] font-bold text-ink line-clamp-1">
+                <p className="mt-1 text-[14px] font-bold text-[#243332] line-clamp-1">
                   {form.defaultOgTitle}
                 </p>
-                <p className="mt-0.5 text-[12px] text-muted line-clamp-2">
+                <p className="mt-0.5 text-[12px] text-[#6C7E7C] line-clamp-2">
                   {form.defaultOgDescription}
                 </p>
               </div>

@@ -4,12 +4,19 @@ const urlOrPath = z.string().trim().min(1).max(2048);
 
 export const articleSectionSchema = z.object({
   id: z.string().min(1).max(160),
-  heading: z.string().min(1).max(500),
+  heading: z.string().max(500),
   paragraphs: z.array(z.string()),
   bullets: z.array(z.string()).optional(),
   codeBlock: z.object({ language: z.string().max(80), filename: z.string().max(255).optional(), code: z.string() }).optional(),
   table: z.object({ headers: z.array(z.string()), rows: z.array(z.array(z.string())) }).optional(),
   callout: z.object({ title: z.string().max(500), body: z.string() }).optional(),
+  alsoRead: z
+    .object({
+      mode: z.enum(["manual", "auto"]),
+      slug: z.string().min(1).max(200).optional(),
+      title: z.string().min(1).max(500).optional(),
+    })
+    .optional(),
 });
 
 export const articleContentSchema = z.object({

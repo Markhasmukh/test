@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
 import { useToast } from "@/components/admin/Toast";
+import { PageHeader } from "@/components/admin/PageHeader";
 import { FormField } from "@/components/admin/FormField";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
 import { cn, formatNumber } from "@/lib/utils";
@@ -46,19 +47,20 @@ export default function CategoriesPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[24px] font-bold tracking-tight text-ink">
-            Categories
-          </h1>
-          <p className="mt-0.5 text-[13.5px] text-muted">
-            Manage Klientyora&apos;s six brand-approved editorial verticals, subtopics, imagery, and SEO metadata.
-          </p>
-        </div>
-        <span className="inline-flex items-center rounded-full border border-border bg-white px-3 py-1 text-[12px] font-semibold text-muted">
-          6 Core Publication Beats
-        </span>
-      </div>
+      <PageHeader
+        eyebrow="Publication Taxonomy"
+        eyebrowColor="#D49E35"
+        title="Categories"
+        description="Manage Klientyora's six brand-approved editorial verticals, subtopics, presentation colors, and SEO metadata."
+        statsStrip={[
+          { label: "Permanent Beats", value: categories.length, dotColor: "#D49E35" },
+          {
+            label: "Visible",
+            value: categories.filter((c) => c.visible).length,
+            dotColor: "#2F7D75",
+          },
+        ]}
+      />
 
       {/* Distinct Editorial Category Cards */}
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
@@ -67,11 +69,11 @@ export default function CategoriesPage() {
           return (
             <article
               key={cat.slug}
-              className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-border bg-white shadow-[0_1px_2px_rgba(17,24,39,0.03)] transition-shadow hover:shadow-[0_12px_28px_-14px_rgba(17,24,39,0.22)]"
+              className="group flex flex-col justify-between overflow-hidden rounded-[20px] bg-white shadow-[0_8px_26px_-10px_rgba(36,51,50,0.13)] transition-all hover:-translate-y-0.5 hover:shadow-[0_14px_34px_-12px_rgba(36,51,50,0.2)]"
             >
               <div>
-                {/* Hero banner preview with category accent bar */}
-                <div className="relative h-36 w-full overflow-hidden bg-slate-900">
+                {/* Hero banner preview */}
+                <div className="relative h-36 w-full overflow-hidden bg-[#314342]">
                   <Image
                     src={cat.heroImage}
                     alt={cat.name}
@@ -81,12 +83,7 @@ export default function CategoriesPage() {
                   />
                   <div
                     aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-navy/90 via-navy/35 to-transparent"
-                  />
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-x-0 top-0 h-1.5"
-                    style={{ backgroundColor: cat.accentHex }}
+                    className="absolute inset-0 bg-gradient-to-t from-[#243332]/90 via-[#3D5251]/35 to-transparent"
                   />
 
                   <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4">
@@ -125,17 +122,17 @@ export default function CategoriesPage() {
                 {/* Body */}
                 <div className="p-5 space-y-3.5">
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-mono text-muted">/{cat.slug}</span>
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-ink">
+                    <span className="font-mono text-[#6C7E7C]">/{cat.slug}</span>
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#243332]">
                       <span
-                        className="h-3 w-3 rounded border border-black/10"
+                        className="h-3 w-3 rounded-full border border-black/10"
                         style={{ backgroundColor: cat.accentHex }}
                       />
                       <span className="font-mono text-[11px]">{cat.accentHex}</span>
                     </span>
                   </div>
 
-                  <p className="text-[13px] leading-relaxed text-slate-600 line-clamp-3">
+                  <p className="text-[13px] leading-relaxed text-[#566A68] line-clamp-3">
                     {cat.description}
                   </p>
 
@@ -143,7 +140,7 @@ export default function CategoriesPage() {
                     {cat.subtopics.map((st) => (
                       <span
                         key={st}
-                        className="rounded-md border border-border bg-canvas px-2 py-0.5 text-[11px] font-medium text-ink"
+                        className="rounded-full bg-[#E3ECEB] px-2.5 py-0.5 text-[11px] font-semibold text-[#3D5251]"
                       >
                         {st}
                       </span>
@@ -152,10 +149,10 @@ export default function CategoriesPage() {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between border-t border-border bg-canvas/50 px-5 py-3">
-                <div className="flex items-center gap-3 text-[12px] text-muted tabular-nums">
-                  <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                    <FileText className="h-3.5 w-3.5 text-cobalt" />
+              <div className="flex items-center justify-between border-t border-dashed border-[#CEDCDA] bg-[#F7FAFA] px-5 py-3">
+                <div className="flex items-center gap-3 text-[12px] text-[#6C7E7C] tabular-nums">
+                  <span className="inline-flex items-center gap-1 font-bold text-[#243332]">
+                    <FileText className="h-3.5 w-3.5 text-[#D49E35]" />
                     {stats.count} articles
                   </span>
                   <span>·</span>
@@ -164,7 +161,7 @@ export default function CategoriesPage() {
                 <button
                   type="button"
                   onClick={() => setEditing(structuredClone(cat))}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-white px-3 text-[12px] font-semibold text-ink hover:border-cobalt/40 hover:text-cobalt cursor-pointer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#D49E35] px-4 text-[11.5px] font-bold uppercase tracking-wider text-white hover:bg-[#BA8726] cursor-pointer"
                 >
                   <Edit3 className="h-3.5 w-3.5" />
                   Edit Category
@@ -178,23 +175,23 @@ export default function CategoriesPage() {
       {/* Edit Category Modal */}
       {editing && (
         <div
-          className="fixed inset-0 z-[85] flex items-center justify-center bg-navy/55 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[85] flex items-center justify-center bg-[#243332]/55 p-4 backdrop-blur-[2px]"
           onClick={() => setEditing(null)}
           role="dialog"
           aria-modal="true"
           aria-label={`Edit Category: ${editing.name}`}
         >
           <div
-            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-2xl"
+            className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[22px] bg-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-border px-6 py-4">
+            <div className="flex items-center justify-between bg-[#3D5251] px-6 py-4 text-white">
               <div className="flex items-center gap-2.5">
                 <span
-                  className="h-4 w-4 rounded-full"
+                  className="h-4 w-4 rounded-full ring-2 ring-white/30"
                   style={{ backgroundColor: editing.accentHex }}
                 />
-                <h2 className="text-[16px] font-bold text-ink">
+                <h2 className="text-[16px] font-bold text-white">
                   Edit Category · {editing.name}
                 </h2>
               </div>
@@ -202,7 +199,7 @@ export default function CategoriesPage() {
                 type="button"
                 onClick={() => setEditing(null)}
                 aria-label="Close category modal"
-                className="rounded-lg p-1 text-muted hover:bg-slate-100 cursor-pointer"
+                className="rounded-full p-1.5 text-[#BFD0CE] hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -456,17 +453,17 @@ export default function CategoriesPage() {
                 </FormField>
               </div>
 
-              <div className="flex justify-end gap-2.5 border-t border-border pt-4">
+              <div className="flex justify-end gap-2.5 border-t border-dashed border-[#CEDCDA] pt-4">
                 <button
                   type="button"
                   onClick={() => setEditing(null)}
-                  className="h-9 rounded-lg border border-border px-4 text-[12.5px] font-semibold text-ink hover:bg-slate-50 cursor-pointer"
+                  className="h-9 rounded-full bg-[#E3ECEB] px-5 text-[12.5px] font-bold text-[#3D5251] hover:bg-[#D5E3E1] cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-cobalt px-4 text-[12.5px] font-semibold text-white hover:bg-cobalt-dark cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
                   Save Category

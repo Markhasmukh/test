@@ -40,24 +40,24 @@ export function ConfirmationDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center bg-navy/50 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[#243332]/50 p-4 backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-border bg-white p-6 shadow-2xl"
+        className="w-full max-w-md rounded-[20px] bg-white p-6 shadow-[0_24px_50px_-14px_rgba(36,51,50,0.32)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
             <div
               className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
                 variant === "danger"
-                  ? "bg-rose-50 text-danger"
-                  : "bg-cobalt-soft text-cobalt"
+                  ? "bg-[#FBECE9] text-[#C95D4E]"
+                  : "bg-[#FBF4E4] text-[#D49E35]"
               )}
             >
               <AlertTriangle className="h-5 w-5" aria-hidden="true" />
@@ -101,7 +101,7 @@ export function ConfirmationDialog({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 rounded-lg border border-border bg-white px-4 text-[13px] font-semibold text-ink hover:bg-slate-50 cursor-pointer"
+            className="h-9 rounded-full bg-[#E3ECEB] px-5 text-[12.5px] font-bold text-[#3D5251] hover:bg-[#D4E2E0] cursor-pointer"
           >
             {cancelLabel}
           </button>
@@ -112,10 +112,10 @@ export function ConfirmationDialog({
               onClose();
             }}
             className={cn(
-              "h-9 rounded-lg px-4 text-[13px] font-semibold text-white transition-colors cursor-pointer",
+              "h-9 rounded-full px-5 text-[12.5px] font-bold text-white transition-colors cursor-pointer",
               variant === "danger"
-                ? "bg-danger hover:bg-rose-700"
-                : "bg-cobalt hover:bg-cobalt-dark"
+                ? "bg-[#C95D4E] hover:bg-[#B24C3E]"
+                : "bg-[#D49E35] hover:bg-[#BA8726]"
             )}
           >
             {confirmLabel}

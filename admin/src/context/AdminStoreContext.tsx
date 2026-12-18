@@ -22,6 +22,7 @@ import {
   INITIAL_TEAM_MEMBERS,
 } from "@/data/admin/operations";
 import { INITIAL_TAGS } from "@/data/admin/tags";
+import { normalizeArticleRecord } from "@/schemas/articleOptimization";
 import type {
   ActivityType,
   AdminArticle,
@@ -62,7 +63,7 @@ interface AdminPersistedState {
 
 function getDefaultState(): AdminPersistedState {
   return {
-    articles: INITIAL_ARTICLES,
+    articles: INITIAL_ARTICLES.map(normalizeArticleRecord),
     authors: INITIAL_AUTHORS,
     categories: INITIAL_CATEGORIES,
     tags: INITIAL_TAGS,
@@ -138,6 +139,7 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         setState((prev) => ({
           ...prev,
           ...parsed,
+          articles: (parsed.articles ?? prev.articles).map(normalizeArticleRecord),
         }));
       }
     } catch {
@@ -191,12 +193,12 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   const createArticle = useCallback(
     (input: Omit<AdminArticle, "id" | "updatedAt" | "views">) => {
       const id = `art-${Date.now().toString(36)}`;
-      const created: AdminArticle = {
+      const created = normalizeArticleRecord({
         ...input,
         id,
         updatedAt: new Date().toISOString(),
         views: input.status === "published" ? 120 : 0,
-      };
+      });
       setState((prev) => ({
         ...prev,
         articles: [created, ...prev.articles],
@@ -231,7 +233,11 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         const nextTitle = patch.title ?? target.title;
         const nextArticles = prev.articles.map((a) =>
           a.id === id
-            ? { ...a, ...patch, updatedAt: new Date().toISOString() }
+            ? normalizeArticleRecord({
+                ...a,
+                ...patch,
+                updatedAt: new Date().toISOString(),
+              })
             : a
         );
         return {

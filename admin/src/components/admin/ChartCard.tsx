@@ -5,6 +5,7 @@ interface ChartCardProps {
   title: string;
   subtitle?: string;
   badge?: string;
+  accentColor?: string;
   actions?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
@@ -15,39 +16,46 @@ export function ChartCard({
   title,
   subtitle,
   badge,
+  accentColor = "#D49E35",
   actions,
   children,
   footer,
   className,
 }: ChartCardProps) {
+  const dotColor = accentColor === "#315BFF" ? "#D49E35" : accentColor;
   return (
     <section
       className={cn(
-        "rounded-2xl border border-border bg-white p-5 shadow-[0_1px_2px_rgba(17,24,39,0.03)]",
+        "relative rounded-[18px] bg-white p-5 sm:p-6 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]",
         className
       )}
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[16px] font-bold tracking-tight text-ink">
+            <span
+              className="h-2.5 w-2.5 rounded-full shrink-0"
+              style={{ backgroundColor: dotColor }}
+              aria-hidden="true"
+            />
+            <h2 className="text-[17px] sm:text-[18px] font-extrabold tracking-tight text-[#243332]">
               {title}
             </h2>
             {badge && (
-              <span className="rounded-full bg-cobalt-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cobalt">
+              <span className="rounded-full bg-[#E3ECEB] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.11em] text-[#3D5251]">
                 {badge}
               </span>
             )}
           </div>
           {subtitle && (
-            <p className="mt-0.5 text-[12px] text-muted">{subtitle}</p>
+            <p className="mt-1 pl-4 text-[12px] text-[#6C7E7C]">{subtitle}</p>
           )}
         </div>
         {actions && <div className="shrink-0">{actions}</div>}
       </div>
       <div className="mt-4">{children}</div>
       {footer && (
-        <div className="mt-4 border-t border-border pt-3.5">{footer}</div>
+        <div className="mt-4 border-t border-dashed border-[#CEDCDA] pt-3.5">{footer}</div>
       )}
     </section>
   );
