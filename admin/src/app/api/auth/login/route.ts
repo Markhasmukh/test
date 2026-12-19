@@ -1,42 +1,18 @@
 import {
-  buildSessionCookieHeader,
+  buildMfaCookieHeader,
+  callBackendAuthEndpoint,
   checkSameOrigin,
-  createAdminSessionValue,
+  createMfaChallengeValue,
   getClientIp,
   isAdminAuthConfigured,
-  loginRateLimitRemote,
   MAX_LOGIN_BODY_BYTES,
-  verifyAdminToken,
+  readBoundedText,
+  type AdminUserSummary,
 } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
 const NO_STORE = { "Cache-Control": "no-store" };
-
-async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > maxBytes) {
-    return null;
-  }
-  const reader = request.body?.getReader();
-  if (!reader) {
-    const text = await request.text();
-    return Buffer.byteLength(text, "utf8") <= maxBytes ? text : null;
-  }
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
-}
 
 export async function POST(request: Request) {
   const csrfError = checkSameOrigin(request);
@@ -47,7 +23,7 @@ export async function POST(request: Request) {
       {
         error: {
           code: "NOT_CONFIGURED",
-          message: "ADMIN_API_TOKEN / MEDIA_ADMIN_TOKEN is not configured on the admin server.",
+          message: "Admin auth backend secret is not configured on the server.",
         },
       },
       { status: 503, headers: NO_STORE }
@@ -62,23 +38,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const clientKey = getClientIp(request);
-  const check = await loginRateLimitRemote("check", clientKey);
-  if (check.limited) {
-    return Response.json(
-      {
-        error: {
-          code: "TOO_MANY_ATTEMPTS",
-          message: "Too many failed sign-in attempts. Please wait 15 minutes and try again.",
-        },
-      },
-      { status: 429, headers: NO_STORE }
-    );
-  }
-
-  let body: { token?: unknown };
+  let body: { email?: unknown; password?: unknown; rememberMe?: unknown };
   try {
-    body = JSON.parse(rawBody) as { token?: unknown };
+    body = JSON.parse(rawBody) as typeof body;
   } catch {
     return Response.json(
       { error: { code: "INVALID_JSON", message: "Invalid JSON payload." } },
@@ -86,40 +48,85 @@ export async function POST(request: Request) {
     );
   }
 
-  const candidate = typeof body?.token === "string" ? body.token : "";
-  if (!verifyAdminToken(candidate)) {
-    const failed = await loginRateLimitRemote("fail", clientKey);
-    if (failed.limited) {
-      return Response.json(
-        {
-          error: {
-            code: "TOO_MANY_ATTEMPTS",
-            message: "Too many failed sign-in attempts. Please wait 15 minutes and try again.",
-          },
-        },
-        { status: 429, headers: NO_STORE }
-      );
-    }
+  const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body?.password === "string" ? body.password : "";
+  const rememberMe = body?.rememberMe === true;
+
+  if (!email || !password) {
     return Response.json(
-      { error: { code: "UNAUTHORIZED", message: "Invalid admin access token." } },
+      { error: { code: "INVALID_CREDENTIALS", message: "Enter email and password." } },
       { status: 401, headers: NO_STORE }
     );
   }
 
-  await loginRateLimitRemote("clear", clientKey);
-  const session = createAdminSessionValue();
+  let backendRes: Response;
+  try {
+    backendRes = await callBackendAuthEndpoint("/api/v1/admin/auth/login", {
+      email,
+      password,
+      clientKey: getClientIp(request),
+    });
+  } catch {
+    return Response.json(
+      { error: { code: "UNAVAILABLE", message: "Auth service unavailable. Check backend." } },
+      { status: 503, headers: NO_STORE }
+    );
+  }
+
+  const data = (await backendRes.json().catch(() => ({}))) as {
+    status?: "totp_required" | "totp_setup_required";
+    user?: AdminUserSummary;
+    secretBase32?: string;
+    secretFormatted?: string;
+    otpauthUri?: string;
+    issuer?: string;
+    error?: { code?: string; message?: string };
+  };
+
+  if (!backendRes.ok || !data.status || !data.user) {
+    return Response.json(
+      {
+        error: {
+          code: data.error?.code ?? "INVALID_CREDENTIALS",
+          message: data.error?.message ?? "Invalid email or password.",
+        },
+      },
+      { status: backendRes.status === 200 ? 502 : backendRes.status, headers: NO_STORE }
+    );
+  }
+
+  const challenge = createMfaChallengeValue({
+    userId: data.user.id,
+    email: data.user.email,
+    role: data.user.role,
+    rememberMe,
+    purpose: data.status === "totp_setup_required" ? "totp_setup" : "totp_verify",
+  });
+
+  const headers = {
+    ...NO_STORE,
+    "Set-Cookie": buildMfaCookieHeader(request, challenge.value, challenge.maxAgeSeconds),
+  };
+
+  if (data.status === "totp_setup_required") {
+    return Response.json(
+      {
+        status: "totp_setup_required",
+        email: data.user.email,
+        secretBase32: data.secretBase32,
+        secretFormatted: data.secretFormatted,
+        otpauthUri: data.otpauthUri,
+        issuer: data.issuer,
+      },
+      { status: 200, headers }
+    );
+  }
+
   return Response.json(
     {
-      authenticated: true,
-      role: "admin",
-      expiresAt: session.expiresAt,
+      status: "totp_required",
+      email: data.user.email,
     },
-    {
-      status: 200,
-      headers: {
-        ...NO_STORE,
-        "Set-Cookie": buildSessionCookieHeader(request, session.value, session.maxAgeSeconds),
-      },
-    }
+    { status: 200, headers }
   );
 }

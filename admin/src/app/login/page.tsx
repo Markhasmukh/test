@@ -27,8 +27,7 @@ export default async function LoginPage({
 
   let initialError: string | undefined;
   if (params.error === "unavailable") {
-    initialError =
-      "Authentication service is temporarily unavailable. Verify the backend API and PostgreSQL are reachable, then try again.";
+    initialError = "Auth service unavailable. Check backend.";
   }
 
   if (configured && params.error !== "unavailable") {
@@ -38,8 +37,7 @@ export default async function LoginPage({
       redirect(nextPath);
     }
     if (session.status === 503) {
-      initialError =
-        "Authentication service is temporarily unavailable. Verify the backend API and PostgreSQL are reachable, then try again.";
+      initialError = "Auth service unavailable. Check backend.";
     }
   }
 

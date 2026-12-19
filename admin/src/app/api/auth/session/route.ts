@@ -19,6 +19,7 @@ export async function GET(request: Request) {
     {
       authenticated: true,
       role: result.role,
+      user: result.user ?? null,
       expiresAt: result.expiresAt,
     },
     { status: 200, headers: NO_STORE }

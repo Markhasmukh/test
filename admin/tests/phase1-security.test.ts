@@ -5,6 +5,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import {
+  ADMIN_MFA_COOKIE,
+  ADMIN_REMEMBER_TTL_SECONDS,
   ADMIN_SESSION_COOKIE,
   ADMIN_SESSION_TTL_SECONDS,
   authenticateAdminRequest,
@@ -12,6 +14,7 @@ import {
   buildSessionCookieHeader,
   checkSameOrigin,
   createAdminSessionValue,
+  createMfaChallengeValue,
   fallbackCheckLoginRateLimit,
   fallbackRecordFailedLogin,
   getClientIp,
@@ -23,6 +26,7 @@ import {
   shouldUseSecureCookie,
   verifyAdminSessionValue,
   verifyAdminToken,
+  verifyMfaChallengeValue,
 } from "../src/lib/admin-auth.ts";
 import {
   deleteMediaAsset,
@@ -61,17 +65,29 @@ if (registerHooks) {
 
 const TEST_TOKEN = "test-admin-token-for-unit-tests-0123456789abcdef";
 const OTHER_TOKEN = "wrong-admin-token-for-unit-tests-fedcba9876543210";
+const TEST_USER_ID = "11111111-2222-4333-8444-555555555555";
+const TEST_EMAIL = "admin@klientyora.com";
+const TEST_PASSWORD = "AdminPassword!2026";
+const TEST_TOTP_CODE = "123456";
 
 const mediaRoute = await import("../src/app/api/media/route.ts");
 const mediaIdRoute = await import("../src/app/api/media/[id]/route.ts");
 const mediaFileRoute = await import("../src/app/api/media/[id]/file/route.ts");
 const adminProxyRoute = await import("../src/app/api/admin/[...slug]/route.ts");
 const loginRoute = await import("../src/app/api/auth/login/route.ts");
+const verify2faRoute = await import("../src/app/api/auth/2fa/verify/route.ts");
 const logoutRoute = await import("../src/app/api/auth/logout/route.ts");
 const sessionRoute = await import("../src/app/api/auth/session/route.ts");
 
-function makeSessionCookie(nowMs = Date.now()): { cookie: string; jti: string; value: string } {
-  const created = createAdminSessionValue(nowMs, { ADMIN_API_TOKEN: TEST_TOKEN });
+function makeSessionCookie(
+  nowMs = Date.now(),
+  rememberMe = false
+): { cookie: string; jti: string; value: string } {
+  const created = createAdminSessionValue(
+    { userId: TEST_USER_ID, sessionVersion: 1, rememberMe },
+    nowMs,
+    { ADMIN_API_TOKEN: TEST_TOKEN }
+  );
   return {
     cookie: `${ADMIN_SESSION_COOKIE}=${encodeURIComponent(created.value)}`,
     jti: created.jti,
@@ -80,8 +96,8 @@ function makeSessionCookie(nowMs = Date.now()): { cookie: string; jti: string; v
 }
 
 /**
- * Simulates the shared PostgreSQL-backed backend endpoints (`rate_limits`) so
- * multiple admin instances share revocation & login failure state.
+ * Simulates the shared PostgreSQL-backed backend endpoints (`admin_users`,
+ * `admin_revoked_sessions`, `rate_limits`) for email + password + 2FA auth tests.
  */
 function createSharedBackendMock() {
   const revokedJtis = new Set<string>();
@@ -94,6 +110,63 @@ function createSharedBackendMock() {
     const headers = new Headers(init?.headers);
     const auth = headers.get("authorization");
 
+    if (url.includes("/api/v1/admin/auth/login")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        email?: string;
+        password?: string;
+        clientKey?: string;
+      };
+      const ipKey = `ip:${body.clientKey ?? "direct"}`;
+      if ((failureCounts.get(ipKey) ?? 0) >= 10) {
+        return Response.json({ error: { code: "TOO_MANY_ATTEMPTS", message: "Too many attempts." } }, { status: 429 });
+      }
+      if (body.email !== TEST_EMAIL || body.password !== TEST_PASSWORD) {
+        const next = (failureCounts.get(ipKey) ?? 0) + 1;
+        failureCounts.set(ipKey, next);
+        if (next >= 10) {
+          return Response.json({ error: { code: "TOO_MANY_ATTEMPTS", message: "Too many attempts." } }, { status: 429 });
+        }
+        return Response.json({ error: { code: "INVALID_CREDENTIALS", message: "Invalid email or password." } }, { status: 401 });
+      }
+      failureCounts.delete(ipKey);
+      return Response.json({
+        status: "totp_required",
+        user: {
+          id: TEST_USER_ID,
+          email: TEST_EMAIL,
+          name: "Admin",
+          role: "admin",
+          totpEnabled: true,
+        },
+        sessionVersion: 1,
+      });
+    }
+
+    if (url.includes("/api/v1/admin/auth/2fa/verify")) {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        challengeJti: string;
+        code: string;
+      };
+      if (revokedJtis.has(body.challengeJti)) {
+        return Response.json({ error: { code: "INVALID_CHALLENGE", message: "Expired." } }, { status: 401 });
+      }
+      if (body.code !== TEST_TOTP_CODE) {
+        return Response.json({ error: { code: "INVALID_CODE", message: "Invalid 6-digit code." } }, { status: 401 });
+      }
+      revokedJtis.add(body.challengeJti);
+      return Response.json({
+        verified: true,
+        user: {
+          id: TEST_USER_ID,
+          email: TEST_EMAIL,
+          name: "Admin",
+          role: "admin",
+          totpEnabled: true,
+        },
+        sessionVersion: 1,
+      });
+    }
+
     if (url.includes("/api/v1/admin/auth/sessions/revoke")) {
       if (failRevocation) return Response.json({ error: { message: "down" } }, { status: 503 });
       const body = JSON.parse(String(init?.body ?? "{}")) as { jti: string };
@@ -102,8 +175,26 @@ function createSharedBackendMock() {
     }
     if (url.includes("/api/v1/admin/auth/sessions/check")) {
       if (failRevocation) return Response.json({ error: { message: "down" } }, { status: 503 });
-      const body = JSON.parse(String(init?.body ?? "{}")) as { jti: string };
-      return Response.json({ revoked: revokedJtis.has(body.jti) });
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        jti: string;
+        userId?: string;
+        sessionVersion?: number;
+      };
+      const isRevoked =
+        revokedJtis.has(body.jti) ||
+        (body.userId !== undefined && (body.userId !== TEST_USER_ID || body.sessionVersion !== 1));
+      return Response.json({
+        revoked: isRevoked,
+        user: isRevoked
+          ? undefined
+          : {
+              id: TEST_USER_ID,
+              email: TEST_EMAIL,
+              name: "Admin",
+              role: "admin",
+              totpEnabled: true,
+            },
+      });
     }
     if (url.includes("/api/v1/admin/auth/rate-limit")) {
       const body = JSON.parse(String(init?.body ?? "{}")) as {
@@ -210,15 +301,33 @@ describe("admin-auth core & hardening", () => {
     assert.equal(verifyAdminToken("", { ADMIN_API_TOKEN: TEST_TOKEN }), false);
   });
 
-  it("rejects malformed, whitespace-padded, duplicate, tampered, expired, and rotated session cookies", () => {
+  it("rejects malformed, whitespace-padded, duplicate, tampered, expired, MFA, and rotated session cookies", () => {
     const now = Date.now();
-    const created = createAdminSessionValue(now, { ADMIN_API_TOKEN: TEST_TOKEN });
+    const created = createAdminSessionValue(
+      { userId: TEST_USER_ID, sessionVersion: 1, rememberMe: false },
+      now,
+      { ADMIN_API_TOKEN: TEST_TOKEN }
+    );
     assert.equal(created.value.includes(TEST_TOKEN), false);
 
     assert.equal(verifyAdminSessionValue(created.value, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }).ok, true);
     assert.equal(verifyAdminSessionValue(` ${created.value}`, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }).ok, false);
     assert.equal(verifyAdminSessionValue(`${created.value}\n`, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }).ok, false);
     assert.equal(verifyAdminSessionValue(TEST_TOKEN, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }).ok, false);
+
+    const mfa = createMfaChallengeValue(
+      {
+        userId: TEST_USER_ID,
+        email: TEST_EMAIL,
+        role: "admin",
+        rememberMe: false,
+        purpose: "totp_verify",
+      },
+      now,
+      { ADMIN_API_TOKEN: TEST_TOKEN }
+    );
+    assert.ok(verifyMfaChallengeValue(mfa.value, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }));
+    assert.equal(verifyAdminSessionValue(mfa.value, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }).ok, false);
 
     const expired = verifyAdminSessionValue(
       created.value,
@@ -228,10 +337,22 @@ describe("admin-auth core & hardening", () => {
     assert.equal(expired.ok, false);
     assert.equal(!expired.ok && expired.status, 401);
 
+    const remembered = createAdminSessionValue(
+      { userId: TEST_USER_ID, sessionVersion: 1, rememberMe: true },
+      now,
+      { ADMIN_API_TOKEN: TEST_TOKEN }
+    );
+    assert.equal(
+      verifyAdminSessionValue(remembered.value, now + ADMIN_REMEMBER_TTL_SECONDS * 1000 - 1000, {
+        ADMIN_API_TOKEN: TEST_TOKEN,
+      }).ok,
+      true
+    );
+
     const tampered = `${created.value.slice(0, -1)}${created.value.endsWith("0") ? "1" : "0"}`;
     assert.equal(verifyAdminSessionValue(tampered, now + 1000, { ADMIN_API_TOKEN: TEST_TOKEN }).ok, false);
 
-    // Token rotation invalidates old sessions immediately.
+    // Secret rotation invalidates old sessions immediately.
     assert.equal(verifyAdminSessionValue(created.value, now + 1000, { ADMIN_API_TOKEN: OTHER_TOKEN }).ok, false);
 
     // Duplicate/shadowed session cookie rejected.
@@ -391,7 +512,19 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
     else process.env.TRUSTED_PROXY_HOPS = prevHops;
   });
 
-  it("spoofed X-Forwarded-For cannot bypass login rate limiting", async () => {
+  it("rejects raw token login payloads and enforces rate limiting across spoofed IPs", async () => {
+    const tokenRes = await loginRoute.POST(
+      new Request("http://localhost:3002/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:3002",
+        },
+        body: JSON.stringify({ token: TEST_TOKEN }),
+      })
+    );
+    assert.equal(tokenRes.status, 401);
+
     for (let i = 0; i < 10; i++) {
       const res = await loginRoute.POST(
         new Request("http://localhost:3002/api/auth/login", {
@@ -401,7 +534,7 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
             Origin: "http://localhost:3002",
             "X-Forwarded-For": `198.51.100.${i + 1}`,
           },
-          body: JSON.stringify({ token: OTHER_TOKEN }),
+          body: JSON.stringify({ email: TEST_EMAIL, password: "wrong-password" }),
         })
       );
       assert.equal(res.status, i < 9 ? 401 : 429);
@@ -415,7 +548,7 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
           Origin: "http://localhost:3002",
           "X-Forwarded-For": "203.0.113.250",
         },
-        body: JSON.stringify({ token: TEST_TOKEN }),
+        body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD }),
       })
     );
     assert.equal(attemptWithSpoofedIp.status, 429);
@@ -423,7 +556,7 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
 
   it("enforces login rate limiting across two separate app instances sharing the backend store", async () => {
     process.env.TRUSTED_PROXY_HOPS = "1";
-    const instanceAReq = (token: string) =>
+    const instanceAReq = (password: string) =>
       loginRoute.POST(
         new Request("http://instance-a.local/api/auth/login", {
           method: "POST",
@@ -432,10 +565,10 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
             Origin: "http://instance-a.local",
             "X-Forwarded-For": "198.51.100.55",
           },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({ email: TEST_EMAIL, password }),
         })
       );
-    const instanceBReq = (token: string) =>
+    const instanceBReq = (password: string) =>
       loginRoute.POST(
         new Request("http://instance-b.local/api/auth/login", {
           method: "POST",
@@ -444,19 +577,19 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
             Origin: "http://instance-b.local",
             "X-Forwarded-For": "198.51.100.55",
           },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({ email: TEST_EMAIL, password }),
         })
       );
 
-    for (let i = 0; i < 5; i++) assert.equal((await instanceAReq(OTHER_TOKEN)).status, 401);
-    for (let i = 0; i < 4; i++) assert.equal((await instanceBReq(OTHER_TOKEN)).status, 401);
-    assert.equal((await instanceBReq(OTHER_TOKEN)).status, 429);
-    // Instance A is now locked out too, even with the valid token.
-    assert.equal((await instanceAReq(TEST_TOKEN)).status, 429);
+    for (let i = 0; i < 5; i++) assert.equal((await instanceAReq("wrong")).status, 401);
+    for (let i = 0; i < 4; i++) assert.equal((await instanceBReq("wrong")).status, 401);
+    assert.equal((await instanceBReq("wrong")).status, 429);
+    // Instance A is now locked out too, even with the valid password.
+    assert.equal((await instanceAReq(TEST_PASSWORD)).status, 429);
   });
 
   it("rejects oversized login request bodies with 413", async () => {
-    const oversized = JSON.stringify({ token: "a".repeat(MAX_LOGIN_BODY_BYTES + 100) });
+    const oversized = JSON.stringify({ email: TEST_EMAIL, password: "a".repeat(MAX_LOGIN_BODY_BYTES + 100) });
     const res = await loginRoute.POST(
       new Request("http://localhost:3002/api/auth/login", {
         method: "POST",
@@ -470,26 +603,85 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
     assert.equal(res.status, 413);
   });
 
-  it("logout revokes the session server-side so replaying the old cookie returns 401", async () => {
-    const loginRes = await loginRoute.POST(
+  it("requires 6-digit 2FA after email/password login, rejects MFA replay, and revokes on logout", async () => {
+    const step1Res = await loginRoute.POST(
       new Request("http://localhost:3002/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json", Origin: "http://localhost:3002" },
-        body: JSON.stringify({ token: TEST_TOKEN }),
+        body: JSON.stringify({ email: TEST_EMAIL, password: TEST_PASSWORD, rememberMe: true }),
       })
     );
-    assert.equal(loginRes.status, 200);
-    const bodyText = await loginRes.text();
-    assert.equal(bodyText.includes(TEST_TOKEN), false);
-    const setCookie = loginRes.headers.get("set-cookie") ?? "";
-    assert.match(setCookie, /HttpOnly/);
-    const cookiePair = setCookie.split(";")[0]!;
+    assert.equal(step1Res.status, 200);
+    const step1Body = (await step1Res.json()) as { status?: string; email?: string };
+    assert.equal(step1Body.status, "totp_required");
+    assert.equal(step1Body.email, TEST_EMAIL);
+
+    const mfaSetCookie = step1Res.headers.get("set-cookie") ?? "";
+    assert.match(mfaSetCookie, new RegExp(`^${ADMIN_MFA_COOKIE}=`));
+    assert.match(mfaSetCookie, /HttpOnly/);
+    const mfaCookiePair = mfaSetCookie.split(";")[0]!;
+
+    // MFA cookie MUST NOT grant access to /api/auth/session or /api/media.
+    assert.equal(
+      (await sessionRoute.GET(new Request("http://localhost:3002/api/auth/session", { headers: { Cookie: mfaCookiePair } }))).status,
+      401
+    );
+
+    // Wrong 6-digit code fails.
+    const badCodeRes = await verify2faRoute.POST(
+      new Request("http://localhost:3002/api/auth/2fa/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:3002",
+          Cookie: mfaCookiePair,
+        },
+        body: JSON.stringify({ code: "000000" }),
+      })
+    );
+    assert.equal(badCodeRes.status, 401);
+
+    // Valid 6-digit code issues full session cookie.
+    const step2Res = await verify2faRoute.POST(
+      new Request("http://localhost:3002/api/auth/2fa/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:3002",
+          Cookie: mfaCookiePair,
+        },
+        body: JSON.stringify({ code: TEST_TOTP_CODE }),
+      })
+    );
+    assert.equal(step2Res.status, 200);
+    const setCookies = step2Res.headers.getSetCookie();
+    const sessionHeader = setCookies.find((c) => c.startsWith(`${ADMIN_SESSION_COOKIE}=`)) ?? "";
+    assert.match(sessionHeader, /HttpOnly/);
+    assert.match(sessionHeader, new RegExp(`Max-Age=${ADMIN_REMEMBER_TTL_SECONDS}`));
+    const cookiePair = sessionHeader.split(";")[0]!;
+
+    // Replaying the consumed MFA challenge fails with 401.
+    const replayMfaRes = await verify2faRoute.POST(
+      new Request("http://localhost:3002/api/auth/2fa/verify", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "http://localhost:3002",
+          Cookie: mfaCookiePair,
+        },
+        body: JSON.stringify({ code: TEST_TOTP_CODE }),
+      })
+    );
+    assert.equal(replayMfaRes.status, 401);
 
     // Works before logout.
-    assert.equal(
-      (await sessionRoute.GET(new Request("http://localhost:3002/api/auth/session", { headers: { Cookie: cookiePair } }))).status,
-      200
+    const sessRes = await sessionRoute.GET(
+      new Request("http://localhost:3002/api/auth/session", { headers: { Cookie: cookiePair } })
     );
+    assert.equal(sessRes.status, 200);
+    const sessData = (await sessRes.json()) as { user?: { email: string; totpEnabled: boolean } };
+    assert.equal(sessData.user?.email, TEST_EMAIL);
+    assert.equal(sessData.user?.totpEnabled, true);
 
     // Logout revokes it persistently.
     const logoutRes = await logoutRoute.POST(
@@ -499,7 +691,7 @@ describe("admin auth endpoints: revocation, CSRF, rate limit, body limit", () =>
       })
     );
     assert.equal(logoutRes.status, 200);
-    assert.match(logoutRes.headers.get("set-cookie") ?? "", /Max-Age=0/);
+    assert.match(logoutRes.headers.getSetCookie().find((c) => c.startsWith(`${ADMIN_SESSION_COOKIE}=`)) ?? "", /Max-Age=0/);
 
     // Replaying the old cookie MUST return 401 everywhere.
     assert.equal(

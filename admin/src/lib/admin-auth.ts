@@ -1,34 +1,41 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /*
- * Server-side admin authentication, CSRF protection, session revocation, and
- * login rate limiting for the single-tenant shared-admin Klientyora Studio app.
+ * Server-side admin authentication, 2FA MFA challenge cookies, CSRF protection,
+ * and session revocation for Klientyora Studio.
  *
  * Security model:
- * - Reuses ADMIN_API_TOKEN || MEDIA_ADMIN_TOKEN (min 32 chars). Fails closed
- *   (503 NOT_CONFIGURED) when unset or too short.
- * - Never stores the raw token in cookies or sends it to browser JS.
- * - Session cookie format: <13-digit-expiresAtMs>.<32-hex-jti>.<64-hex-hmac>
- *   signed with a domain-separated key derived from the configured admin token,
- *   so rotating the token immediately invalidates all sessions.
- * - Session revocation & login rate limiting are persisted through backend
- *   internal endpoints backed by PostgreSQL `rate_limits` (shared across all
- *   app instances and surviving restarts; zero schema migration required).
- * - Revocation checks fail closed (503) if the revocation store is unreachable.
- * - Forwarding headers (X-Forwarded-For / X-Real-IP / X-Forwarded-Host /
- *   X-Forwarded-Proto) are ignored unless TRUSTED_PROXY_HOPS >= 1 is configured.
+ * - Browser login uses email + scrypt password hash + 6-digit RFC 6238 TOTP 2FA
+ *   verified by the backend against PostgreSQL (`admin_users`).
+ * - Raw passwords and TOTP secrets never reach browser cookies or client logs.
+ * - ADMIN_API_TOKEN || MEDIA_ADMIN_TOKEN (min 32 chars) is used strictly for
+ *   internal server-to-server communication with the backend API and HMAC key
+ *   derivation fallback (never as a browser login password/token).
+ * - Session cookie format (v3):
+ *   <13-digit-expiresAtMs>.<32-hex-jti>.<uuid-userId>.<sessionVersion>.<64-hex-hmac>
+ * - MFA challenge cookie format (separate HMAC key, 5-minute TTL, single-use):
+ *   <base64url-payload>.<64-hex-hmac>
+ * - Revocation & user active/session_version checks are enforced server-side in
+ *   PostgreSQL (`admin_revoked_sessions` + `admin_users`) and fail closed (503).
  */
 
 export const MIN_ADMIN_TOKEN_LENGTH = 32;
 export const ADMIN_SESSION_COOKIE = "klientyora_admin_session";
-export const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60; // 12h (< 24h revocation retention)
+export const ADMIN_MFA_COOKIE = "klientyora_admin_mfa";
+export const ADMIN_SESSION_TTL_SECONDS = 12 * 60 * 60; // 12h default
+export const ADMIN_REMEMBER_TTL_SECONDS = 30 * 24 * 60 * 60; // 30d when Remember Me is checked
+export const ADMIN_MFA_TTL_SECONDS = 5 * 60; // 5m for 2FA step
 export const MAX_LOGIN_BODY_BYTES = 4096;
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const SESSION_FORMAT = /^(\d{13})\.([0-9a-f]{32})\.([0-9a-f]{64})$/;
+const SESSION_FORMAT_V3 =
+  /^(\d{13})\.([0-9a-f]{32})\.([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([1-9]\d{0,8})\.([0-9a-f]{64})$/i;
+const MFA_FORMAT = /^([A-Za-z0-9_-]+)\.([0-9a-f]{64})$/;
 const JTI_FORMAT = /^[0-9a-f]{32}$/;
-const SESSION_KEY_PREFIX = "klientyora-admin-session-v2:";
-const BACKEND_AUTH_TIMEOUT_MS = 5000;
+const UUID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION_KEY_PREFIX = "klientyora-admin-session-v3:";
+const MFA_KEY_PREFIX = "klientyora-admin-mfa-v1:";
+const BACKEND_AUTH_TIMEOUT_MS = 8000;
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_FAILURES = 10;
 const RATE_LIMIT_MAX_ENTRIES = 1000;
@@ -36,13 +43,35 @@ const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/;
 
 export type EnvMap = Record<string, string | undefined>;
 
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  name: string;
+  role: "admin" | "editor";
+  totpEnabled: boolean;
+}
+
+export interface MfaChallengePayload {
+  userId: string;
+  email: string;
+  role: "admin" | "editor";
+  rememberMe: boolean;
+  purpose: "totp_verify" | "totp_setup";
+  jti: string;
+  expiresAtMs: number;
+}
+
 export type AdminAuthResult =
   | {
       ok: true;
       method: "cookie" | "bearer";
-      role: "admin";
+      role: "admin" | "editor";
       expiresAt: string | null;
+      expiresAtMs: number | null;
       jti: string | null;
+      userId: string | null;
+      sessionVersion: number | null;
+      user?: AdminUserSummary;
     }
   | {
       ok: false;
@@ -58,16 +87,27 @@ function sha256(value: string): Buffer {
   return createHash("sha256").update(value).digest();
 }
 
-function deriveSessionKey(token: string): Buffer {
-  return sha256(`${SESSION_KEY_PREFIX}${token}`);
-}
-
 export function getConfiguredAdminToken(env: EnvMap = process.env): string {
   return (env.ADMIN_API_TOKEN || env.MEDIA_ADMIN_TOKEN || "").trim();
 }
 
+function getSessionSigningSecret(env: EnvMap = process.env): string {
+  return (env.ADMIN_SESSION_SECRET || env.ADMIN_API_TOKEN || env.MEDIA_ADMIN_TOKEN || "").trim();
+}
+
+function deriveSessionKey(secret: string): Buffer {
+  return sha256(`${SESSION_KEY_PREFIX}${secret}`);
+}
+
+function deriveMfaKey(secret: string): Buffer {
+  return sha256(`${MFA_KEY_PREFIX}${secret}`);
+}
+
 export function isAdminAuthConfigured(env: EnvMap = process.env): boolean {
-  return getConfiguredAdminToken(env).length >= MIN_ADMIN_TOKEN_LENGTH;
+  return (
+    getConfiguredAdminToken(env).length >= MIN_ADMIN_TOKEN_LENGTH &&
+    getSessionSigningSecret(env).length >= MIN_ADMIN_TOKEN_LENGTH
+  );
 }
 
 /**
@@ -89,40 +129,50 @@ export function verifyAdminToken(candidate: string, env: EnvMap = process.env): 
 }
 
 export function createAdminSessionValue(
+  identity: { userId: string; sessionVersion: number; rememberMe?: boolean },
   nowMs: number = Date.now(),
   env: EnvMap = process.env
-): { value: string; jti: string; expiresAt: string; maxAgeSeconds: number } {
-  const token = getConfiguredAdminToken(env);
-  if (token.length < MIN_ADMIN_TOKEN_LENGTH) {
-    throw new Error("ADMIN_API_TOKEN / MEDIA_ADMIN_TOKEN is not configured.");
+): { value: string; jti: string; expiresAt: string; expiresAtMs: number; maxAgeSeconds: number } {
+  const secret = getSessionSigningSecret(env);
+  if (secret.length < MIN_ADMIN_TOKEN_LENGTH) {
+    throw new Error("Admin session secret is not configured.");
   }
-  const expiresAtMs = nowMs + ADMIN_SESSION_TTL_SECONDS * 1000;
+  if (!UUID_FORMAT.test(identity.userId)) {
+    throw new Error("Invalid admin user identifier.");
+  }
+  const sv = Math.trunc(identity.sessionVersion);
+  if (!Number.isInteger(sv) || sv < 1) {
+    throw new Error("Invalid admin session version.");
+  }
+  const maxAgeSeconds = identity.rememberMe ? ADMIN_REMEMBER_TTL_SECONDS : ADMIN_SESSION_TTL_SECONDS;
+  const expiresAtMs = nowMs + maxAgeSeconds * 1000;
   const jti = randomBytes(16).toString("hex");
-  const payload = `${expiresAtMs}.${jti}`;
-  const signature = createHmac("sha256", deriveSessionKey(token))
+  const payload = `${expiresAtMs}.${jti}.${identity.userId.toLowerCase()}.${sv}`;
+  const signature = createHmac("sha256", deriveSessionKey(secret))
     .update(payload)
     .digest("hex");
   return {
     value: `${payload}.${signature}`,
     jti,
     expiresAt: new Date(expiresAtMs).toISOString(),
-    maxAgeSeconds: ADMIN_SESSION_TTL_SECONDS,
+    expiresAtMs,
+    maxAgeSeconds,
   };
 }
 
-/** Verifies session cookie format, HMAC signature, and expiry (strict: no trimming). */
+/** Verifies v3 session cookie format, HMAC signature, and expiry (strict: no trimming). */
 export function verifyAdminSessionValue(
   raw: string | undefined | null,
   nowMs: number = Date.now(),
   env: EnvMap = process.env
 ): AdminAuthResult {
-  const token = getConfiguredAdminToken(env);
-  if (token.length < MIN_ADMIN_TOKEN_LENGTH) {
+  const secret = getSessionSigningSecret(env);
+  if (secret.length < MIN_ADMIN_TOKEN_LENGTH) {
     return {
       ok: false,
       status: 503,
       code: "NOT_CONFIGURED",
-      message: "ADMIN_API_TOKEN / MEDIA_ADMIN_TOKEN is not configured on the admin server.",
+      message: "Admin backend auth secret is not configured on the server.",
     };
   }
   if (!raw || typeof raw !== "string") {
@@ -133,7 +183,7 @@ export function verifyAdminSessionValue(
       message: "Authentication required.",
     };
   }
-  const match = SESSION_FORMAT.exec(raw);
+  const match = SESSION_FORMAT_V3.exec(raw);
   if (!match) {
     return {
       ok: false,
@@ -143,10 +193,13 @@ export function verifyAdminSessionValue(
     };
   }
   const expiresPart = match[1]!;
-  const jti = match[2]!;
-  const providedSigHex = match[3]!;
-  const expectedSigHex = createHmac("sha256", deriveSessionKey(token))
-    .update(`${expiresPart}.${jti}`)
+  const jti = match[2]!.toLowerCase();
+  const userId = match[3]!.toLowerCase();
+  const sessionVersion = Number.parseInt(match[4]!, 10);
+  const providedSigHex = match[5]!.toLowerCase();
+  const payload = `${expiresPart}.${jti}.${userId}.${sessionVersion}`;
+  const expectedSigHex = createHmac("sha256", deriveSessionKey(secret))
+    .update(payload)
     .digest("hex");
   const providedBuf = Buffer.from(providedSigHex, "hex");
   const expectedBuf = Buffer.from(expectedSigHex, "hex");
@@ -162,7 +215,7 @@ export function verifyAdminSessionValue(
   if (
     !Number.isSafeInteger(expiresAtMs) ||
     expiresAtMs <= nowMs ||
-    expiresAtMs > nowMs + ADMIN_SESSION_TTL_SECONDS * 1000 + 60_000
+    expiresAtMs > nowMs + ADMIN_REMEMBER_TTL_SECONDS * 1000 + 60_000
   ) {
     return {
       ok: false,
@@ -176,8 +229,84 @@ export function verifyAdminSessionValue(
     method: "cookie",
     role: "admin",
     expiresAt: new Date(expiresAtMs).toISOString(),
+    expiresAtMs,
     jti,
+    userId,
+    sessionVersion,
   };
+}
+
+export function createMfaChallengeValue(
+  input: Omit<MfaChallengePayload, "jti" | "expiresAtMs">,
+  nowMs: number = Date.now(),
+  env: EnvMap = process.env
+): { value: string; jti: string; expiresAtMs: number; maxAgeSeconds: number } {
+  const secret = getSessionSigningSecret(env);
+  if (secret.length < MIN_ADMIN_TOKEN_LENGTH) {
+    throw new Error("Admin session secret is not configured.");
+  }
+  const jti = randomBytes(16).toString("hex");
+  const expiresAtMs = nowMs + ADMIN_MFA_TTL_SECONDS * 1000;
+  const payload: MfaChallengePayload = {
+    userId: input.userId.toLowerCase(),
+    email: input.email.toLowerCase(),
+    role: input.role,
+    rememberMe: Boolean(input.rememberMe),
+    purpose: input.purpose,
+    jti,
+    expiresAtMs,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = createHmac("sha256", deriveMfaKey(secret)).update(encoded).digest("hex");
+  return {
+    value: `${encoded}.${sig}`,
+    jti,
+    expiresAtMs,
+    maxAgeSeconds: ADMIN_MFA_TTL_SECONDS,
+  };
+}
+
+export function verifyMfaChallengeValue(
+  raw: string | undefined | null,
+  nowMs: number = Date.now(),
+  env: EnvMap = process.env
+): MfaChallengePayload | null {
+  const secret = getSessionSigningSecret(env);
+  if (secret.length < MIN_ADMIN_TOKEN_LENGTH || !raw || typeof raw !== "string") {
+    return null;
+  }
+  const match = MFA_FORMAT.exec(raw);
+  if (!match) return null;
+  const encoded = match[1]!;
+  const providedSig = match[2]!.toLowerCase();
+  const expectedSig = createHmac("sha256", deriveMfaKey(secret)).update(encoded).digest("hex");
+  const a = Buffer.from(providedSig, "hex");
+  const b = Buffer.from(expectedSig, "hex");
+  if (a.length !== b.length || !timingSafeEqual(a, b)) return null;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as Partial<MfaChallengePayload>;
+    if (
+      !parsed ||
+      typeof parsed.userId !== "string" ||
+      !UUID_FORMAT.test(parsed.userId) ||
+      typeof parsed.email !== "string" ||
+      (parsed.role !== "admin" && parsed.role !== "editor") ||
+      typeof parsed.rememberMe !== "boolean" ||
+      (parsed.purpose !== "totp_verify" && parsed.purpose !== "totp_setup") ||
+      typeof parsed.jti !== "string" ||
+      !JTI_FORMAT.test(parsed.jti) ||
+      typeof parsed.expiresAtMs !== "number" ||
+      !Number.isSafeInteger(parsed.expiresAtMs) ||
+      parsed.expiresAtMs <= nowMs ||
+      parsed.expiresAtMs > nowMs + ADMIN_MFA_TTL_SECONDS * 1000 + 30_000
+    ) {
+      return null;
+    }
+    return parsed as MfaChallengePayload;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -194,7 +323,7 @@ export function parseCookieValue(cookieHeader: string | null, name: string): str
     const key = part.slice(0, eqIdx).trim();
     if (key !== name) continue;
     count += 1;
-    if (count > 1) return null; // Reject duplicate/shadowed session cookies.
+    if (count > 1) return null;
     const rawVal = part.slice(eqIdx + 1);
     if (/[\u0000-\u0020\u007f]/.test(rawVal)) return null;
     try {
@@ -212,7 +341,7 @@ function getBackendUrl(env: EnvMap = process.env): string {
   return (env.BACKEND_API_URL ?? "http://127.0.0.1:3001").trim();
 }
 
-async function callBackendAuthEndpoint(
+export async function callBackendAuthEndpoint(
   path: string,
   payload: Record<string, unknown>,
   env: EnvMap = process.env
@@ -233,52 +362,74 @@ async function callBackendAuthEndpoint(
   });
 }
 
-export async function isSessionRevokedRemote(
-  jti: string,
+export async function checkAdminSessionRemote(
+  params: { jti: string; userId: string; sessionVersion: number },
   env: EnvMap = process.env
-): Promise<boolean> {
-  if (!JTI_FORMAT.test(jti)) return true;
-  const res = await callBackendAuthEndpoint("/api/v1/admin/auth/sessions/check", { jti }, env);
+): Promise<{ revoked: boolean; user?: AdminUserSummary }> {
+  if (!JTI_FORMAT.test(params.jti) || !UUID_FORMAT.test(params.userId)) {
+    return { revoked: true };
+  }
+  const res = await callBackendAuthEndpoint(
+    "/api/v1/admin/auth/sessions/check",
+    {
+      jti: params.jti,
+      userId: params.userId,
+      sessionVersion: params.sessionVersion,
+    },
+    env
+  );
   if (!res.ok) {
-    throw new Error(`Revocation check failed (${res.status}).`);
+    throw new Error(`Session check failed (${res.status}).`);
   }
-  const data = (await res.json()) as { revoked?: unknown };
+  const data = (await res.json()) as { revoked?: unknown; user?: AdminUserSummary };
   if (typeof data.revoked !== "boolean") {
-    throw new Error("Invalid revocation check response.");
+    throw new Error("Invalid session check response.");
   }
-  return data.revoked;
+  return { revoked: data.revoked, user: data.user };
 }
 
 export async function revokeSessionRemote(
   jti: string,
+  expiresAtMs?: number,
   env: EnvMap = process.env
 ): Promise<void> {
   if (!JTI_FORMAT.test(jti)) return;
-  const res = await callBackendAuthEndpoint("/api/v1/admin/auth/sessions/revoke", { jti }, env);
+  const payload: Record<string, unknown> = { jti };
+  if (typeof expiresAtMs === "number" && Number.isFinite(expiresAtMs)) {
+    payload.expiresAtMs = expiresAtMs;
+  }
+  const res = await callBackendAuthEndpoint("/api/v1/admin/auth/sessions/revoke", payload, env);
   if (!res.ok) {
     throw new Error(`Session revocation failed (${res.status}).`);
   }
 }
 
-/** Verifies session signature, expiry, AND persistent server-side revocation. Fails closed. */
+/** Verifies session signature, expiry, revocation, active status, and session version. Fails closed. */
 export async function verifyAdminSessionAsync(
   raw: string | undefined | null,
   env: EnvMap = process.env,
   nowMs: number = Date.now()
 ): Promise<AdminAuthResult> {
   const local = verifyAdminSessionValue(raw, nowMs, env);
-  if (!local.ok || !local.jti) return local;
+  if (!local.ok || !local.jti || !local.userId || !local.sessionVersion) return local;
   try {
-    const revoked = await isSessionRevokedRemote(local.jti, env);
-    if (revoked) {
+    const check = await checkAdminSessionRemote(
+      { jti: local.jti, userId: local.userId, sessionVersion: local.sessionVersion },
+      env
+    );
+    if (check.revoked) {
       return {
         ok: false,
         status: 401,
         code: "UNAUTHORIZED",
-        message: "Session has been revoked. Please sign in again.",
+        message: "Session has expired or been revoked. Please sign in again.",
       };
     }
-    return local;
+    return {
+      ...local,
+      role: check.user?.role ?? local.role,
+      user: check.user,
+    };
   } catch {
     return {
       ok: false,
@@ -299,7 +450,7 @@ export function authenticateAdminRequest(
       ok: false,
       status: 503,
       code: "NOT_CONFIGURED",
-      message: "ADMIN_API_TOKEN / MEDIA_ADMIN_TOKEN is not configured on the admin server.",
+      message: "Admin backend auth secret is not configured on the server.",
     };
   }
 
@@ -307,7 +458,16 @@ export function authenticateAdminRequest(
   const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader);
   if (bearerMatch) {
     if (verifyAdminToken(bearerMatch[1]!, env)) {
-      return { ok: true, method: "bearer", role: "admin", expiresAt: null, jti: null };
+      return {
+        ok: true,
+        method: "bearer",
+        role: "admin",
+        expiresAt: null,
+        expiresAtMs: null,
+        jti: null,
+        userId: null,
+        sessionVersion: null,
+      };
     }
     return {
       ok: false,
@@ -327,18 +487,27 @@ export async function authenticateAdminRequestAsync(
   nowMs: number = Date.now()
 ): Promise<AdminAuthResult> {
   const local = authenticateAdminRequest(request, env, nowMs);
-  if (!local.ok || local.method !== "cookie" || !local.jti) return local;
+  if (!local.ok || local.method !== "cookie" || !local.jti || !local.userId || !local.sessionVersion) {
+    return local;
+  }
   try {
-    const revoked = await isSessionRevokedRemote(local.jti, env);
-    if (revoked) {
+    const check = await checkAdminSessionRemote(
+      { jti: local.jti, userId: local.userId, sessionVersion: local.sessionVersion },
+      env
+    );
+    if (check.revoked) {
       return {
         ok: false,
         status: 401,
         code: "UNAUTHORIZED",
-        message: "Session has been revoked. Please sign in again.",
+        message: "Session has expired or been revoked. Please sign in again.",
       };
     }
-    return local;
+    return {
+      ...local,
+      role: check.user?.role ?? local.role,
+      user: check.user,
+    };
   } catch {
     return {
       ok: false,
@@ -361,9 +530,6 @@ function getRequestHost(request: Request, env: EnvMap = process.env): string {
 
 /**
  * Fail-closed same-origin CSRF protection for cookie-authenticated mutations.
- * Requires either a valid matching Origin header OR Sec-Fetch-Site: same-origin.
- * Rejects any cross-site / same-site Fetch Metadata header, invalid/null Origin,
- * mismatched Origin host, or requests missing both Origin and Sec-Fetch-Site.
  */
 export function checkSameOrigin(request: Request, env: EnvMap = process.env): Response | null {
   const fetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase() ?? "";
@@ -441,10 +607,6 @@ export async function requireAdminAuthAsync(
   return null;
 }
 
-/**
- * Always sets Secure in production (no loopback bypass). In non-production,
- * sets Secure on HTTPS URLs or when a trusted proxy signals HTTPS.
- */
 export function shouldUseSecureCookie(request: Request, env: EnvMap = process.env): boolean {
   if (env.NODE_ENV === "production") return true;
   if (parseTrustedProxyHops(env) >= 1) {
@@ -484,6 +646,32 @@ export function buildClearSessionCookieHeader(
   return buildSessionCookieHeader(request, "", 0, env);
 }
 
+export function buildMfaCookieHeader(
+  request: Request,
+  value: string,
+  maxAgeSeconds: number = ADMIN_MFA_TTL_SECONDS,
+  env: EnvMap = process.env
+): string {
+  const attrs = [
+    `${ADMIN_MFA_COOKIE}=${encodeURIComponent(value)}`,
+    "Path=/api/auth",
+    "HttpOnly",
+    "SameSite=Lax",
+    `Max-Age=${Math.max(0, Math.trunc(maxAgeSeconds))}`,
+  ];
+  if (shouldUseSecureCookie(request, env)) {
+    attrs.push("Secure");
+  }
+  return attrs.join("; ");
+}
+
+export function buildClearMfaCookieHeader(
+  request: Request,
+  env: EnvMap = process.env
+): string {
+  return buildMfaCookieHeader(request, "", 0, env);
+}
+
 /** Prevents open redirects with an exact /admin path boundary. */
 export function sanitizeNextPath(raw: string | undefined | null): string {
   if (!raw) return "/admin";
@@ -500,13 +688,6 @@ export function sanitizeNextPath(raw: string | undefined | null): string {
   return trimmed;
 }
 
-/**
- * Resolves the client rate-limit key without trusting spoofed forwarding headers.
- * When TRUSTED_PROXY_HOPS is 0 (default), X-Forwarded-For and X-Real-IP are
- * completely ignored and all direct callers share "direct".
- * When TRUSTED_PROXY_HOPS = N >= 1, reads the Nth entry from the right of
- * X-Forwarded-For (never falling back to the client-supplied leftmost entry).
- */
 export function getClientIp(request: Request, env: EnvMap = process.env): string {
   const hops = parseTrustedProxyHops(env);
   if (hops === 0) return "direct";
@@ -523,6 +704,31 @@ export function getClientIp(request: Request, env: EnvMap = process.env): string
     if (IP_PATTERN.test(realIp)) return realIp;
   }
   return "direct";
+}
+
+export async function readBoundedText(request: Request, maxBytes: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length") ?? "");
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    return null;
+  }
+  const reader = request.body?.getReader();
+  if (!reader) {
+    const text = await request.text();
+    return Buffer.byteLength(text, "utf8") <= maxBytes ? text : null;
+  }
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf8");
 }
 
 function setBoundedFallback(
@@ -578,11 +784,6 @@ export function fallbackClearFailedLogins(clientKey: string): void {
   fallbackFailedLogins.delete(clientKey);
 }
 
-/**
- * Checks/updates shared PostgreSQL-backed login failure counters via the backend.
- * Falls back to a hard-bounded in-memory map (max 1,000 entries) only if the
- * backend is unreachable, so a transient outage never disables rate limiting.
- */
 export async function loginRateLimitRemote(
   action: "check" | "fail" | "clear",
   clientKey: string,

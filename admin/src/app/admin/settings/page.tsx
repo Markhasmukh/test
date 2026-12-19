@@ -50,6 +50,22 @@ export default function SettingsPage() {
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
+  const [changingPw, setChangingPw] = useState(false);
+  const [sessionUser, setSessionUser] = useState<{
+    email: string;
+    name: string;
+    role: string;
+    totpEnabled: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/session", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { user?: { email: string; name: string; role: string; totpEnabled: boolean } } | null) => {
+        if (data?.user) setSessionUser(data.user);
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     if (hydrated && !synced) {
@@ -78,17 +94,62 @@ export default function SettingsPage() {
     }
   }
 
-  function handlePasswordSubmit(e: React.FormEvent) {
+  async function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setCurrentPw("");
-    setNewPw("");
-    setConfirmPw("");
-    showToast({
-      title: "Managed by server token",
-      description:
-        "Admin API access currently uses ADMIN_API_TOKEN / MEDIA_ADMIN_TOKEN on the server. Per-user password auth/SSO is not configured yet.",
-      variant: "info",
-    });
+    if (changingPw) return;
+    if (!currentPw || newPw.length < 10) {
+      showToast({
+        title: "Invalid password",
+        description: "Enter your current password and a new password (10+ characters).",
+        variant: "error",
+      });
+      return;
+    }
+    if (newPw !== confirmPw) {
+      showToast({
+        title: "Passwords do not match",
+        description: "Confirm password must match the new password.",
+        variant: "error",
+      });
+      return;
+    }
+
+    setChangingPw(true);
+    try {
+      const res = await fetch("/api/auth/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: currentPw, newPassword: newPw }),
+        cache: "no-store",
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        updated?: boolean;
+        error?: { message?: string };
+      };
+      if (!res.ok || !data.updated) {
+        showToast({
+          title: "Password update failed",
+          description: data.error?.message ?? "Could not update password.",
+          variant: "error",
+        });
+        return;
+      }
+      setCurrentPw("");
+      setNewPw("");
+      setConfirmPw("");
+      showToast({
+        title: "Password updated",
+        description: "Password hash updated. Other active sessions were signed out.",
+      });
+    } catch {
+      showToast({
+        title: "Network error",
+        description: "Could not reach the authentication server.",
+        variant: "error",
+      });
+    } finally {
+      setChangingPw(false);
+    }
   }
 
   const navItems: Array<{
@@ -674,13 +735,14 @@ export default function SettingsPage() {
               >
                 <h3 className="flex items-center gap-2 text-[14.5px] font-bold text-ink">
                   <KeyRound className="h-4 w-4 text-cobalt" />
-                  Password Update (Requires User Accounts / SSO)
+                  Change Password
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <FormField label="Current Password" htmlFor="pw-cur">
                     <input
                       id="pw-cur"
                       type="password"
+                      autoComplete="current-password"
                       value={currentPw}
                       onChange={(e) => setCurrentPw(e.target.value)}
                       className="h-9 w-full rounded-lg border border-border px-3 text-[13px]"
@@ -690,6 +752,7 @@ export default function SettingsPage() {
                     <input
                       id="pw-new"
                       type="password"
+                      autoComplete="new-password"
                       value={newPw}
                       onChange={(e) => setNewPw(e.target.value)}
                       className="h-9 w-full rounded-lg border border-border px-3 text-[13px]"
@@ -699,6 +762,7 @@ export default function SettingsPage() {
                     <input
                       id="pw-conf"
                       type="password"
+                      autoComplete="new-password"
                       value={confirmPw}
                       onChange={(e) => setConfirmPw(e.target.value)}
                       className="h-9 w-full rounded-lg border border-border px-3 text-[13px]"
@@ -707,10 +771,11 @@ export default function SettingsPage() {
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-canvas px-4 text-[12.5px] font-semibold text-ink hover:bg-slate-100 cursor-pointer"
+                  disabled={changingPw}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-canvas px-4 text-[12.5px] font-semibold text-ink hover:bg-slate-100 disabled:opacity-60 cursor-pointer"
                 >
                   <Lock className="h-3.5 w-3.5" />
-                  View Auth Status
+                  {changingPw ? "Updating..." : "Update Password"}
                 </button>
               </form>
             </>
@@ -725,39 +790,15 @@ export default function SettingsPage() {
               <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-canvas/60 p-4">
                 <div>
                   <p className="text-[14px] font-bold text-ink">
-                    Two-Factor Authentication (FIDO2 / Authenticator)
+                    Two-Factor Authentication (6-Digit Authenticator App)
                   </p>
                   <p className="text-[12px] text-muted">
-                    Saved preference only — enforcement requires per-user authentication / SSO.
+                    Required for every admin sign-in{sessionUser ? ` · Signed in as ${sessionUser.email}` : ""}. To reset a lost device, run <code className="font-mono text-[11px]">npm run admin:user -- reset-2fa --email &lt;email&gt;</code> in the backend.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={form.security.twoFactorEnabled}
-                  onClick={() =>
-                    setForm({
-                      ...form,
-                      security: {
-                        ...form.security,
-                        twoFactorEnabled: !form.security.twoFactorEnabled,
-                      },
-                    })
-                  }
-                  className={cn(
-                    "relative inline-flex h-6 w-11 items-center rounded-full transition-colors cursor-pointer",
-                    form.security.twoFactorEnabled ? "bg-success" : "bg-slate-300"
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "inline-block h-4 w-4 transform rounded-full bg-white transition-transform",
-                      form.security.twoFactorEnabled
-                        ? "translate-x-6"
-                        : "translate-x-1"
-                    )}
-                  />
-                </button>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11.5px] font-bold text-success">
+                  {sessionUser?.totpEnabled ? "Enforced & Active" : "Enforced"}
+                </span>
               </div>
 
               <div className="space-y-2.5">
@@ -766,7 +807,7 @@ export default function SettingsPage() {
                 </h3>
                 {form.security.sessions.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-border px-4 py-3 text-[12.5px] text-muted">
-                    No user session tracking configured. API access is authenticated via server-side Bearer token.
+                    Sessions are verified server-side against PostgreSQL and revoked immediately on sign-out or password change.
                   </p>
                 ) : (
                   form.security.sessions.map((sess) => (
