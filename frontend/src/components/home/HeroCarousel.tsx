@@ -59,6 +59,10 @@ function StoryMeta({ article }: { article: Article }) {
       />
       <Link
         href={`/category/${article.categorySlug}`}
+        data-analytics-event="category_click"
+        data-analytics-category-slug={article.categorySlug}
+        data-analytics-category-name={cat?.name}
+        data-analytics-link-location="hero_meta"
         className={cn(
           "font-medium uppercase tracking-wide hover:underline",
           cat?.textAccentClass ?? "text-vermilion"

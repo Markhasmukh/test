@@ -10,6 +10,11 @@ import {
   Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  ANALYTICS_EVENTS,
+  NARRATION_COMPLETE_EVENT,
+  trackEvent,
+} from "@/lib/analytics";
 
 /* ------------------------------------------------------------------ */
 /* Shared                                                               */
@@ -88,7 +93,17 @@ function GoogleG() {
 /* natural pauses, using the most natural English voice on the device   */
 /* ------------------------------------------------------------------ */
 
-function NarrationPlayer({ pieces }: { pieces: NarrationPiece[] }) {
+function NarrationPlayer({
+  pieces,
+  articleId,
+  articleSlug,
+  categorySlug,
+}: {
+  pieces: NarrationPiece[];
+  articleId?: string;
+  articleSlug: string;
+  categorySlug?: string;
+}) {
   const [supported, setSupported] = useState(true);
   const [playing, setPlaying] = useState(false);
   const [index, setIndex] = useState(0);
@@ -158,6 +173,17 @@ function NarrationPlayer({ pieces }: { pieces: NarrationPiece[] }) {
         if (i >= pieces.length) {
           setPlaying(false);
           setIndex(0);
+          trackEvent(ANALYTICS_EVENTS.articleEngagement, {
+            article_id: articleId,
+            article_slug: articleSlug,
+            category_slug: categorySlug,
+            engagement_type: "narration_complete",
+          });
+          window.dispatchEvent(
+            new CustomEvent(NARRATION_COMPLETE_EVENT, {
+              detail: { slug: articleSlug },
+            })
+          );
           return;
         }
         setIndex(i);
@@ -180,7 +206,7 @@ function NarrationPlayer({ pieces }: { pieces: NarrationPiece[] }) {
       };
       speak(start);
     },
-    [pieces]
+    [articleId, articleSlug, categorySlug, pieces]
   );
 
   function toggle() {
@@ -196,6 +222,12 @@ function NarrationPlayer({ pieces }: { pieces: NarrationPiece[] }) {
     }
     setFailed(false);
     setPlaying(true);
+    trackEvent(ANALYTICS_EVENTS.articleEngagement, {
+      article_id: articleId,
+      article_slug: articleSlug,
+      category_slug: categorySlug,
+      engagement_type: "narration_play",
+    });
     speakFrom(index, voiceName, speed);
   }
 
@@ -315,7 +347,9 @@ function NarrationPlayer({ pieces }: { pieces: NarrationPiece[] }) {
 /* ------------------------------------------------------------------ */
 
 interface ArticleReadingToolsProps {
+  articleId?: string;
   slug: string;
+  categorySlug?: string;
   title: string;
   url: string;
   /** Site domain for Google's preferred-source page, e.g. "klientyora.com". */
@@ -325,7 +359,9 @@ interface ArticleReadingToolsProps {
 }
 
 export function ArticleReadingTools({
+  articleId,
   slug,
+  categorySlug,
   title,
   url,
   domain,
@@ -352,6 +388,13 @@ export function ArticleReadingTools({
     if (navigator.share) {
       try {
         await navigator.share({ title, url });
+        trackEvent(ANALYTICS_EVENTS.shareClick, {
+          article_id: articleId,
+          article_slug: slug,
+          category_slug: categorySlug,
+          share_method: "native",
+          link_location: "reading_tools",
+        });
       } catch {
         /* closed the share sheet */
       }
@@ -360,9 +403,26 @@ export function ArticleReadingTools({
     try {
       await navigator.clipboard.writeText(url);
       flash("Link copied");
+      trackEvent(ANALYTICS_EVENTS.shareClick, {
+        article_id: articleId,
+        article_slug: slug,
+        category_slug: categorySlug,
+        share_method: "copy_link",
+        link_location: "reading_tools",
+      });
     } catch {
       flash("Couldn't copy the link");
     }
+  }
+
+  function handlePrint() {
+    trackEvent(ANALYTICS_EVENTS.articleEngagement, {
+      article_id: articleId,
+      article_slug: slug,
+      category_slug: categorySlug,
+      engagement_type: "print",
+    });
+    window.print();
   }
 
   function toggleSaved() {
@@ -373,6 +433,12 @@ export function ArticleReadingTools({
       const isSaved = next.includes(slug);
       setSaved(isSaved);
       flash(isSaved ? "Saved to your bookmarks" : "Removed from bookmarks");
+      trackEvent(ANALYTICS_EVENTS.articleEngagement, {
+        article_id: articleId,
+        article_slug: slug,
+        category_slug: categorySlug,
+        engagement_type: isSaved ? "bookmark_add" : "bookmark_remove",
+      });
     } catch {
       flash("Bookmarks aren't available in this browser");
     }
@@ -395,7 +461,7 @@ export function ArticleReadingTools({
           <button type="button" onClick={share} aria-label="Share this article" className={ICON_BTN}>
             <Send className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </button>
-          <button type="button" onClick={() => window.print()} aria-label="Print this article" className={ICON_BTN}>
+          <button type="button" onClick={handlePrint} aria-label="Print this article" className={ICON_BTN}>
             <Printer className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
           </button>
           <button
@@ -420,7 +486,12 @@ export function ArticleReadingTools({
       </div>
 
       <div className="mt-3">
-        <NarrationPlayer pieces={narration} />
+        <NarrationPlayer
+          pieces={narration}
+          articleId={articleId}
+          articleSlug={slug}
+          categorySlug={categorySlug}
+        />
       </div>
     </div>
   );

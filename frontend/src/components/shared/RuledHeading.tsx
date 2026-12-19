@@ -32,6 +32,9 @@ interface RuledHeadingProps {
   /** Use on dark backgrounds. */
   dark?: boolean;
   className?: string;
+  analyticsCategorySlug?: string;
+  analyticsCategoryName?: string;
+  analyticsLinkLocation?: string;
 }
 
 export function RuledHeading({
@@ -42,6 +45,9 @@ export function RuledHeading({
   hrefLabel = "View all",
   dark = false,
   className,
+  analyticsCategorySlug,
+  analyticsCategoryName,
+  analyticsLinkLocation,
 }: RuledHeadingProps) {
   return (
     <div className={cn("mb-7", className)}>
@@ -63,6 +69,14 @@ export function RuledHeading({
         <div className="mt-2.5 text-center">
           <Link
             href={href}
+            data-analytics-event={
+              analyticsCategorySlug && analyticsLinkLocation
+                ? "category_click"
+                : undefined
+            }
+            data-analytics-category-slug={analyticsCategorySlug}
+            data-analytics-category-name={analyticsCategoryName}
+            data-analytics-link-location={analyticsLinkLocation}
             className={cn(
               "text-[11px] font-bold uppercase tracking-[0.18em] transition-colors",
               dark ? "text-white/50 hover:text-white" : "text-slate-500 hover:text-slate-900"

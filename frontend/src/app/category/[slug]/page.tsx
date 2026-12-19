@@ -958,6 +958,10 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
               <Link
                 key={rel.slug}
                 href={`/category/${rel.slug}`}
+                data-analytics-event="category_click"
+                data-analytics-category-slug={rel.slug}
+                data-analytics-category-name={rel.name}
+                data-analytics-link-location="related_verticals"
                 className={cn(
                   "rounded-2xl border p-4 transition-all hover:-translate-y-0.5 hover:shadow-sm",
                   rel.softCardBgClass,

@@ -8,6 +8,7 @@ import { RuledHeading } from "@/components/shared/RuledHeading";
 import { cardTitle, dottedGridRules } from "@/components/home/sectionParts";
 import { cn } from "@/lib/utils";
 import { EmptySection } from "@/components/shared/EmptySection";
+import { ANALYTICS_EVENTS, trackEvent } from "@/lib/analytics";
 import { headlineSerif as serif } from "@/lib/fonts";
 
 /** How many headlines the grid shows: 4 columns x 4 rows on desktop. */
@@ -63,7 +64,16 @@ export function LatestArticlesSection({
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => setSelectedFilter(option.value)}
+                  onClick={() => {
+                    if (option.value === selectedFilter) return;
+                    setSelectedFilter(option.value);
+                    trackEvent(ANALYTICS_EVENTS.categoryClick, {
+                      category_slug: option.value,
+                      category_name: option.label,
+                      link_location: "latest_filter_tab",
+                      click_action: "filter_tab",
+                    });
+                  }}
                   className={cn(
                     "shrink-0 cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-[13px] font-bold transition-all sm:px-5",
                     isActive

@@ -104,7 +104,11 @@ export default async function LiveBlogPage({ params }: LivePageProps) {
                 Ended
               </span>
             )}
-            <CategoryBadge categorySlug={blog.categorySlug} clickable />
+            <CategoryBadge
+              categorySlug={blog.categorySlug}
+              clickable
+              linkLocation="live_blog_badge"
+            />
           </div>
           <h1
             className={cn(
@@ -132,7 +136,7 @@ export default async function LiveBlogPage({ params }: LivePageProps) {
 
         {/* Timeline of updates, newest first */}
         <ol className="relative mt-10 border-l-2 border-dotted border-ink/40 pl-6 sm:pl-8">
-          {updates.map((u) => {
+          {updates.map((u, idx) => {
             const linked = databaseMode
               ? (u.articleSlug && "articleTitle" in u && typeof u.articleTitle === "string" ? { slug: u.articleSlug, title: u.articleTitle } : undefined)
               : (u.articleSlug ? getArticleBySlug(u.articleSlug) : undefined);
@@ -159,6 +163,12 @@ export default async function LiveBlogPage({ params }: LivePageProps) {
                 {linked && (
                   <Link
                     href={`/articles/${linked.slug}`}
+                    data-analytics-event="related_article_click"
+                    data-analytics-source-article-slug={blog.slug}
+                    data-analytics-target-slug={linked.slug}
+                    data-analytics-target-type="article"
+                    data-analytics-link-location="live_blog_linked_article"
+                    data-analytics-position={String(idx + 1)}
                     className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-bold text-ink underline decoration-1 underline-offset-[3px] hover:text-crimson"
                   >
                     Read: {linked.title}

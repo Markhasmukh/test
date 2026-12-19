@@ -283,6 +283,9 @@ export function CategorySections({ from = 0, to = SECTIONS.length, articleGroups
               href={`/category/${slug}`}
               hrefLabel={`More ${category.shortName}`}
               dark={dark}
+              analyticsCategorySlug={category.slug}
+              analyticsCategoryName={category.name}
+              analyticsLinkLocation="home_section_more"
             />
             {articles.length > 0 ? (
               <Layout category={category} articles={articles} />

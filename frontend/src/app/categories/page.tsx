@@ -57,6 +57,10 @@ export default async function CategoriesDirectoryPage() {
               <Link
                 key={category.slug}
                 href={`/category/${category.slug}`}
+                data-analytics-event="category_click"
+                data-analytics-category-slug={category.slug}
+                data-analytics-category-name={category.name}
+                data-analytics-link-location="categories_grid"
                 className={cn(
                   "group overflow-hidden rounded-3xl border bg-white shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg flex flex-col",
                   category.softCardBorderClass

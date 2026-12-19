@@ -50,6 +50,10 @@ export function ExploreInDepthSection() {
                   key={category.slug}
                   href={`/category/${category.slug}`}
                   aria-label={`${category.name} — explore category`}
+                  data-analytics-event="category_click"
+                  data-analytics-category-slug={category.slug}
+                  data-analytics-category-name={category.name}
+                  data-analytics-link-location="explore_cards"
                   className={cn(
                     "group relative block shrink-0 overflow-hidden rounded-[16px] border-2 bg-[#070B1E] transition-[transform,box-shadow] duration-500 ease-out",
                     "flex-1 min-w-0 max-w-[150px] aspect-[5/7]",
@@ -109,6 +113,10 @@ export function ExploreInDepthSection() {
                   key={category.slug}
                   href={`/category/${category.slug}`}
                   aria-label={`${category.name} — explore category`}
+                  data-analytics-event="category_click"
+                  data-analytics-category-slug={category.slug}
+                  data-analytics-category-name={category.name}
+                  data-analytics-link-location="explore_cards"
                   className={cn(
                     "group relative block w-[140px] sm:w-[150px] h-[200px] shrink-0 snap-start overflow-hidden rounded-[16px] border-2 bg-[#070B1E]"
                   )}

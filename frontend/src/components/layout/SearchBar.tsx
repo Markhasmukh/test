@@ -5,6 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Search, X } from "lucide-react";
 import { CATEGORY_MAP, type CategorySlug } from "@/data/categories";
+import {
+  ANALYTICS_EVENTS,
+  sanitizeSearchTerm,
+  trackEvent,
+} from "@/lib/analytics";
 
 export interface SearchArticleSummary {
   slug: string;
@@ -23,26 +28,33 @@ interface SearchBarProps {
 export function SearchBar({ articles, remoteSearchEnabled = false }: SearchBarProps) {
   const [query, setQuery] = useState("");
   const [remoteResults, setRemoteResults] = useState<SearchArticleSummary[]>([]);
+  const [settledRemoteQuery, setSettledRemoteQuery] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [pinnedOpen, setPinnedOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const lastTrackedQueryRef = useRef<string | null>(null);
   const router = useRouter();
 
   useEffect(() => {
     if (!expanded || !remoteSearchEnabled) return;
+    const trimmed = query.trim();
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ q: query.trim(), limit: query.trim() ? "6" : "5" });
+        const params = new URLSearchParams({ q: trimmed, limit: trimmed ? "6" : "5" });
         const response = await fetch(`/api/v1/search?${params}`, { signal: controller.signal });
         if (!response.ok) return;
         const result = await response.json() as { data: SearchArticleSummary[] };
         setRemoteResults(result.data);
+        setSettledRemoteQuery(trimmed);
       } catch {
-        if (!controller.signal.aborted) setRemoteResults([]);
+        if (!controller.signal.aborted) {
+          setRemoteResults([]);
+          setSettledRemoteQuery(trimmed);
+        }
       }
-    }, query.trim() ? 180 : 0);
+    }, trimmed ? 180 : 0);
     return () => {
       clearTimeout(timer);
       controller.abort();
@@ -62,10 +74,38 @@ export function SearchBar({ articles, remoteSearchEnabled = false }: SearchBarPr
   }, [articles, query]);
   const results = remoteSearchEnabled ? remoteResults : localResults;
 
+  // Fire custom search only after a settled dropdown query (>= 2 chars), avoiding per-keystroke noise.
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!expanded || trimmed.length < 2) {
+      if (!trimmed) lastTrackedQueryRef.current = null;
+      return;
+    }
+    if (remoteSearchEnabled && settledRemoteQuery !== trimmed) return;
+
+    const sanitized = sanitizeSearchTerm(trimmed);
+    const trackingKey = `${sanitized.toLowerCase()}::${results.length}`;
+    if (!sanitized || lastTrackedQueryRef.current === trackingKey) return;
+
+    const timer = setTimeout(() => {
+      if (lastTrackedQueryRef.current === trackingKey) return;
+      lastTrackedQueryRef.current = trackingKey;
+      trackEvent(ANALYTICS_EVENTS.search, {
+        search_term: sanitized,
+        result_count: results.length,
+        search_surface: "header_dropdown",
+      });
+    }, 800);
+
+    return () => clearTimeout(timer);
+  }, [expanded, query, remoteSearchEnabled, results.length, settledRemoteQuery]);
+
   function closeSearch() {
     setExpanded(false);
     setPinnedOpen(false);
     setQuery("");
+    setSettledRemoteQuery(null);
+    lastTrackedQueryRef.current = null;
     inputRef.current?.blur();
   }
 
@@ -158,13 +198,25 @@ export function SearchBar({ articles, remoteSearchEnabled = false }: SearchBarPr
         >
           {results.length > 0 ? (
             <ul className="no-scrollbar max-h-[min(60vh,420px)] divide-y divide-ink/15 overflow-y-auto">
-              {results.map((item) => {
+              {results.map((item, idx) => {
                 const category = CATEGORY_MAP[item.categorySlug];
                 return (
                   <li key={item.slug}>
                     <Link
                       href={`/articles/${item.slug}`}
-                      onClick={closeSearch}
+                      onClick={() => {
+                        const sanitized = sanitizeSearchTerm(query);
+                        if (sanitized) {
+                          trackEvent(ANALYTICS_EVENTS.searchResultClick, {
+                            search_term: sanitized,
+                            target_slug: item.slug,
+                            target_category_slug: item.categorySlug,
+                            search_surface: "header_dropdown",
+                            result_position: idx + 1,
+                          });
+                        }
+                        closeSearch();
+                      }}
                       className="group flex items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-slate-50"
                     >
                       <span>

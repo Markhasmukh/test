@@ -4,26 +4,66 @@ import type { Article } from "@/data/articles";
 import { getAuthorById } from "@/data/authors";
 import { CategoryBadge } from "./CategoryBadge";
 
+export interface ArticleCardTracking {
+  event: "related_article_click" | "search_result_click";
+  linkLocation?: "related_reading";
+  sourceArticleId?: string;
+  sourceArticleSlug?: string;
+  searchTerm?: string;
+  searchSurface?: "search_page";
+  resultPosition?: number;
+}
+
 interface ArticleCardProps {
   article: Article;
   showExcerpt?: boolean;
   showAuthor?: boolean;
+  tracking?: ArticleCardTracking;
 }
 
 export function ArticleCard({
   article,
   showExcerpt = true,
   showAuthor = true,
+  tracking,
 }: ArticleCardProps) {
   const fallbackAuthor = getAuthorById(article.authorId);
   const authorName = article.authorName ?? fallbackAuthor.name;
   const authorAvatar = article.authorAvatar ?? fallbackAuthor.avatar;
+  const linkAnalytics = tracking
+    ? tracking.event === "related_article_click"
+      ? {
+          "data-analytics-event": "related_article_click",
+          "data-analytics-source-article-id": tracking.sourceArticleId,
+          "data-analytics-source-article-slug": tracking.sourceArticleSlug,
+          "data-analytics-target-slug": article.slug,
+          "data-analytics-target-category-slug": article.categorySlug,
+          "data-analytics-target-type": "article",
+          "data-analytics-link-location": tracking.linkLocation ?? "related_reading",
+          "data-analytics-position":
+            tracking.resultPosition !== undefined
+              ? String(tracking.resultPosition)
+              : undefined,
+        }
+      : {
+          "data-analytics-event": "search_result_click",
+          "data-analytics-search-term": tracking.searchTerm,
+          "data-analytics-target-slug": article.slug,
+          "data-analytics-target-category-slug": article.categorySlug,
+          "data-analytics-search-surface": tracking.searchSurface ?? "search_page",
+          "data-analytics-result-position":
+            tracking.resultPosition !== undefined
+              ? String(tracking.resultPosition)
+              : undefined,
+        }
+    : undefined;
 
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border-2 border-ink bg-white shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card-hover">
       <Link
         href={`/articles/${article.slug}`}
         className="relative aspect-[16/9] w-full overflow-hidden bg-slate-900 block"
+        {...linkAnalytics}
       >
         <Image
           src={article.image}
@@ -43,7 +83,9 @@ export function ArticleCard({
             {article.subtopic}
           </p>
           <h3 className="mt-1.5 text-lg font-bold leading-snug text-slate-900 group-hover:text-crimson transition-colors">
-            <Link href={`/articles/${article.slug}`}>{article.title}</Link>
+            <Link href={`/articles/${article.slug}`} {...linkAnalytics}>
+              {article.title}
+            </Link>
           </h3>
           {showExcerpt && (
             <p className="mt-2 text-sm leading-relaxed text-slate-600 line-clamp-2">

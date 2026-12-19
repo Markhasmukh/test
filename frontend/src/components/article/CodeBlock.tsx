@@ -2,14 +2,25 @@
 
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { ANALYTICS_EVENTS, trackEvent } from "@/lib/analytics";
 
 interface CodeBlockProps {
   language: string;
   filename?: string;
   code: string;
+  articleId?: string;
+  articleSlug?: string;
+  categorySlug?: string;
 }
 
-export function CodeBlock({ language, filename, code }: CodeBlockProps) {
+export function CodeBlock({
+  language,
+  filename,
+  code,
+  articleId,
+  articleSlug,
+  categorySlug,
+}: CodeBlockProps) {
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
@@ -17,6 +28,15 @@ export function CodeBlock({ language, filename, code }: CodeBlockProps) {
       await navigator.clipboard.writeText(code);
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+      if (articleSlug) {
+        trackEvent(ANALYTICS_EVENTS.articleEngagement, {
+          article_id: articleId,
+          article_slug: articleSlug,
+          category_slug: categorySlug,
+          engagement_type: "code_copy",
+          code_language: language,
+        });
+      }
     } catch {
       setCopied(false);
     }

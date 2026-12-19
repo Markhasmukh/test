@@ -31,6 +31,10 @@ export function CategoryStrip() {
           <Link
             key={category.slug}
             href={`/category/${category.slug}`}
+            data-analytics-event="category_click"
+            data-analytics-category-slug={category.slug}
+            data-analytics-category-name={category.name}
+            data-analytics-link-location="category_strip"
             className={cn(
               "group flex min-h-[60px] items-center gap-2.5 rounded-2xl border-2 px-3 py-2.5 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-card-hover",
               category.softCardBgClass,

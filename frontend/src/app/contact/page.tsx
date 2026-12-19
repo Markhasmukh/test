@@ -33,6 +33,9 @@ export default function ContactPage() {
           </p>
           <a
             href="mailto:editorial@klientyora.com"
+            data-analytics-event="contact_click"
+            data-analytics-contact-desk="editorial"
+            data-analytics-contact-method="mailto"
             className="mt-3 inline-block text-sm font-semibold text-crimson hover:underline"
           >
             editorial@klientyora.com
@@ -49,6 +52,9 @@ export default function ContactPage() {
           </p>
           <a
             href="mailto:partners@klientyora.com"
+            data-analytics-event="contact_click"
+            data-analytics-contact-desk="partners"
+            data-analytics-contact-method="mailto"
             className="mt-3 inline-block text-sm font-semibold text-crimson hover:underline"
           >
             partners@klientyora.com
@@ -65,6 +71,9 @@ export default function ContactPage() {
           </p>
           <a
             href="mailto:security@klientyora.com"
+            data-analytics-event="contact_click"
+            data-analytics-contact-desk="security"
+            data-analytics-contact-method="mailto"
             className="mt-3 inline-block text-sm font-semibold text-crimson hover:underline"
           >
             security@klientyora.com

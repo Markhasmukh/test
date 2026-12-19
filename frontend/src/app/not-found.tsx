@@ -35,6 +35,10 @@ export default function NotFound() {
           <Link
             key={cat.slug}
             href={`/category/${cat.slug}`}
+            data-analytics-event="category_click"
+            data-analytics-category-slug={cat.slug}
+            data-analytics-category-name={cat.name}
+            data-analytics-link-location="not_found"
             className="rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-200"
           >
             {cat.name}

@@ -29,6 +29,10 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Klientyora on X"
+                data-analytics-event="social_click"
+                data-analytics-social-network="x"
+                data-analytics-link-location="footer"
+                data-analytics-link-url="https://x.com/klientyora"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
               >
                 <span className="text-xs font-bold" aria-hidden="true">
@@ -40,6 +44,10 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Klientyora on LinkedIn"
+                data-analytics-event="social_click"
+                data-analytics-social-network="linkedin"
+                data-analytics-link-location="footer"
+                data-analytics-link-url="https://www.linkedin.com/company/klientyora"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
               >
                 <Linkedin className="h-4 w-4" aria-hidden="true" />
@@ -49,6 +57,10 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Klientyora on YouTube"
+                data-analytics-event="social_click"
+                data-analytics-social-network="youtube"
+                data-analytics-link-location="footer"
+                data-analytics-link-url="https://www.youtube.com/@klientyora"
                 className="flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
               >
                 <Youtube className="h-4 w-4" aria-hidden="true" />
@@ -73,6 +85,10 @@ export function Footer() {
                 <li key={category.slug}>
                   <Link
                     href={`/category/${category.slug}`}
+                    data-analytics-event="category_click"
+                    data-analytics-category-slug={category.slug}
+                    data-analytics-category-name={category.name}
+                    data-analytics-link-location="footer"
                     className="text-slate-400 hover:text-white transition-colors"
                   >
                     {category.name}
@@ -198,6 +214,10 @@ export function Footer() {
             </span>
             <Link
               href="/category/artificial-intelligence"
+              data-analytics-event="category_click"
+              data-analytics-category-slug="artificial-intelligence"
+              data-analytics-category-name="Artificial Intelligence"
+              data-analytics-link-location="footer"
               className="hover:text-white transition-colors"
             >
               AI
@@ -207,6 +227,10 @@ export function Footer() {
             </span>
             <Link
               href="/category/open-source"
+              data-analytics-event="category_click"
+              data-analytics-category-slug="open-source"
+              data-analytics-category-name="Open Source"
+              data-analytics-link-location="footer"
               className="hover:text-white transition-colors"
             >
               Open Source
@@ -216,6 +240,10 @@ export function Footer() {
             </span>
             <Link
               href="/category/startups-saas"
+              data-analytics-event="category_click"
+              data-analytics-category-slug="startups-saas"
+              data-analytics-category-name="Startups & SaaS"
+              data-analytics-link-location="footer"
               className="hover:text-white transition-colors"
             >
               Startups
@@ -225,6 +253,10 @@ export function Footer() {
             </span>
             <Link
               href="/category/cybersecurity"
+              data-analytics-event="category_click"
+              data-analytics-category-slug="cybersecurity"
+              data-analytics-category-name="Cybersecurity"
+              data-analytics-link-location="footer"
               className="hover:text-white transition-colors"
             >
               Cybersecurity
@@ -234,6 +266,10 @@ export function Footer() {
             </span>
             <Link
               href="/category/digital-business"
+              data-analytics-event="category_click"
+              data-analytics-category-slug="digital-business"
+              data-analytics-category-name="Digital Business"
+              data-analytics-link-location="footer"
               className="hover:text-white transition-colors"
             >
               Digital Business

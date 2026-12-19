@@ -22,6 +22,7 @@ import {
   ArticleReadingTools,
   type NarrationPiece,
 } from "@/components/article/ArticleReadingTools";
+import { ArticleAnalyticsTracker } from "@/components/analytics/ArticleAnalyticsTracker";
 import { NewsletterBanner } from "@/components/newsletter/NewsletterBanner";
 import { ArticleCard } from "@/components/shared/ArticleCard";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
@@ -119,11 +120,30 @@ function SidebarLabel({ children }: { children: React.ReactNode }) {
 }
 
 /** Top sidebar filler: one story with its picture. */
-function EditorsPick({ article }: { article: Article }) {
+function EditorsPick({
+  article,
+  sourceArticleId,
+  sourceArticleSlug,
+}: {
+  article: Article;
+  sourceArticleId: string;
+  sourceArticleSlug: string;
+}) {
   return (
     <section aria-label="Editor's Pick">
       <SidebarLabel>Editor&apos;s Pick</SidebarLabel>
-      <Link href={`/articles/${article.slug}`} className="group mt-3 block">
+      <Link
+        href={`/articles/${article.slug}`}
+        data-analytics-event="related_article_click"
+        data-analytics-source-article-id={sourceArticleId}
+        data-analytics-source-article-slug={sourceArticleSlug}
+        data-analytics-target-slug={article.slug}
+        data-analytics-target-category-slug={article.categorySlug}
+        data-analytics-target-type="article"
+        data-analytics-link-location="editors_pick"
+        data-analytics-position="1"
+        className="group mt-3 block"
+      >
         <div className="relative aspect-[16/9] overflow-hidden border-2 border-ink bg-slate-900">
           <Image src={article.image} alt={article.imageAlt} fill sizes="336px" className="object-cover" />
         </div>
@@ -144,14 +164,33 @@ function EditorsPick({ article }: { article: Article }) {
 }
 
 /** Tall sidebar filler: three stories with small pictures. */
-function MoreToRead({ articles }: { articles: Article[] }) {
+function MoreToRead({
+  articles,
+  sourceArticleId,
+  sourceArticleSlug,
+}: {
+  articles: Article[];
+  sourceArticleId: string;
+  sourceArticleSlug: string;
+}) {
   return (
     <section aria-label="More to Read">
       <SidebarLabel>More to Read</SidebarLabel>
       <ol>
         {articles.map((a, i) => (
           <li key={a.slug} className={cn("py-3.5", i < articles.length - 1 && "border-b border-dotted border-ink/40")}>
-            <Link href={`/articles/${a.slug}`} className="group flex items-start gap-3">
+            <Link
+              href={`/articles/${a.slug}`}
+              data-analytics-event="related_article_click"
+              data-analytics-source-article-id={sourceArticleId}
+              data-analytics-source-article-slug={sourceArticleSlug}
+              data-analytics-target-slug={a.slug}
+              data-analytics-target-category-slug={a.categorySlug}
+              data-analytics-target-type="article"
+              data-analytics-link-location="more_to_read"
+              data-analytics-position={String(i + 1)}
+              className="group flex items-start gap-3"
+            >
               <div className="relative aspect-[4/3] w-24 shrink-0 overflow-hidden border-2 border-ink bg-slate-900">
                 <Image src={a.image} alt={a.imageAlt} fill sizes="96px" className="object-cover" />
               </div>
@@ -197,15 +236,22 @@ function AlsoRead({
   article,
   slug,
   title,
+  sourceArticleId,
+  sourceArticleSlug,
+  position,
 }: {
   article?: Article;
   slug?: string;
   title?: string;
+  sourceArticleId: string;
+  sourceArticleSlug: string;
+  position: number;
 }) {
   const resolvedTitle = title ?? article?.title ?? "";
   const rawSlug = slug ?? article?.slug ?? "";
   if (!resolvedTitle || !rawSlug) return null;
   const href = rawSlug.startsWith("/") ? rawSlug : `/articles/${rawSlug}`;
+  const targetSlug = rawSlug.replace(/^\/articles\//, "").replace(/^\//, "");
 
   return (
     <p
@@ -218,6 +264,14 @@ function AlsoRead({
       <span className="mx-1.5 text-ink/60" aria-hidden="true">|</span>
       <Link
         href={href}
+        data-analytics-event="related_article_click"
+        data-analytics-source-article-id={sourceArticleId}
+        data-analytics-source-article-slug={sourceArticleSlug}
+        data-analytics-target-slug={targetSlug}
+        data-analytics-target-category-slug={article?.categorySlug}
+        data-analytics-target-type="article"
+        data-analytics-link-location="also_read"
+        data-analytics-position={String(position)}
         className="decoration-1 underline-offset-[3px] hover:underline"
       >
         {resolvedTitle}
@@ -305,6 +359,9 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
     linkedin: databaseAuthor.socialLinks.linkedin,
   } : staticAuthor;
   const authorHref = databaseMode ? `/authors/${databaseAuthor!.slug}` : `/about#${author.id}`;
+  const resolvedArticleId = detail?.id ?? article.slug;
+  const resolvedAuthorSlug = databaseAuthor?.slug ?? author.id;
+  const resolvedCategoryId = databaseCategory?.id;
   const relatedPool = databaseMode
     ? (databaseRelated ?? []).map(toArticlePreview)
     : getRelatedArticles(article, 40);
@@ -348,6 +405,22 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         <JsonLd data={faqJsonLd(article.faqs)} />
       )}
 
+      <ArticleAnalyticsTracker
+        key={article.slug}
+        articleId={resolvedArticleId}
+        articleSlug={article.slug}
+        articleTitle={article.title}
+        categorySlug={article.categorySlug}
+        categoryId={resolvedCategoryId}
+        subtopic={article.subtopic}
+        authorId={author.id}
+        authorSlug={resolvedAuthorSlug}
+        tags={article.tags}
+        readingMinutes={article.readingMinutes}
+        publishedDate={article.publishedAt}
+        contentElementId="article-content-body"
+        endSentinelId="article-content-end"
+      />
       <article className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-7 pb-10">
         {/* 1. Breadcrumbs */}
         <Breadcrumbs
@@ -394,6 +467,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   By:{" "}
                   <Link
                     href={authorHref}
+                    data-analytics-event="author_click"
+                    data-analytics-author-id={author.id}
+                    data-analytics-author-slug={resolvedAuthorSlug}
+                    data-analytics-author-name={author.name}
+                    data-analytics-article-id={resolvedArticleId}
+                    data-analytics-article-slug={article.slug}
+                    data-analytics-link-location="article_byline"
                     className="font-bold underline decoration-1 underline-offset-[3px] hover:text-crimson"
                   >
                     {author.name}
@@ -412,7 +492,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   )}
                 </p>
               </div>
-              <SocialShareButtons title={article.title} url={canonicalUrl} />
+              <SocialShareButtons
+                articleId={resolvedArticleId}
+                articleSlug={article.slug}
+                categorySlug={article.categorySlug}
+                title={article.title}
+                url={canonicalUrl}
+              />
             </div>
 
             {/* Featured image: sized to the reading column */}
@@ -432,10 +518,12 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               </figcaption>
             </figure>
 
-            <div className="mt-7">
+            <div id="article-content-body" className="mt-7">
             {/* Reading tools: Google preferred source, share, print, bookmark, AI narration */}
             <ArticleReadingTools
+              articleId={resolvedArticleId}
               slug={article.slug}
+              categorySlug={article.categorySlug}
               title={article.title}
               url={canonicalUrl}
               domain={new URL(SITE_URL).hostname}
@@ -492,6 +580,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                   Boolean(sec.alsoRead)
                 );
                 let autoCursor = 0;
+                let alsoReadPosition = 0;
 
                 return article.sections.map((section, sIdx) => {
                   let alsoReadNode: React.ReactNode = null;
@@ -502,16 +591,28 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                         section.alsoRead.slug &&
                         section.alsoRead.title
                       ) {
+                        alsoReadPosition += 1;
                         alsoReadNode = (
                           <AlsoRead
                             slug={section.alsoRead.slug}
                             title={section.alsoRead.title}
+                            sourceArticleId={resolvedArticleId}
+                            sourceArticleSlug={article.slug}
+                            position={alsoReadPosition}
                           />
                         );
                       } else {
                         const autoPick = alsoRead[autoCursor++];
                         if (autoPick) {
-                          alsoReadNode = <AlsoRead article={autoPick} />;
+                          alsoReadPosition += 1;
+                          alsoReadNode = (
+                            <AlsoRead
+                              article={autoPick}
+                              sourceArticleId={resolvedArticleId}
+                              sourceArticleSlug={article.slug}
+                              position={alsoReadPosition}
+                            />
+                          );
                         }
                       }
                     }
@@ -520,8 +621,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                     sIdx < article.sections.length - 1 &&
                     alsoRead[(sIdx - 1) / 2]
                   ) {
+                    alsoReadPosition += 1;
                     alsoReadNode = (
-                      <AlsoRead article={alsoRead[(sIdx - 1) / 2]} />
+                      <AlsoRead
+                        article={alsoRead[(sIdx - 1) / 2]}
+                        sourceArticleId={resolvedArticleId}
+                        sourceArticleSlug={article.slug}
+                        position={alsoReadPosition}
+                      />
                     );
                   }
 
@@ -575,6 +682,9 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                       language={section.codeBlock.language}
                       filename={section.codeBlock.filename}
                       code={section.codeBlock.code}
+                      articleId={resolvedArticleId}
+                      articleSlug={article.slug}
+                      categorySlug={article.categorySlug}
                     />
                   )}
 
@@ -703,6 +813,13 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 <div className="mt-0.5 flex flex-wrap items-center gap-2">
                   <Link
                     href={authorHref}
+                    data-analytics-event="author_click"
+                    data-analytics-author-id={author.id}
+                    data-analytics-author-slug={resolvedAuthorSlug}
+                    data-analytics-author-name={author.name}
+                    data-analytics-article-id={resolvedArticleId}
+                    data-analytics-article-slug={article.slug}
+                    data-analytics-link-location="article_bio"
                     className="text-lg font-extrabold text-slate-900 hover:text-crimson"
                   >
                     {author.name}
@@ -716,6 +833,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                 </p>
               </div>
             </section>
+            <div id="article-content-end" aria-hidden="true" />
             </div>
           </div>
 
@@ -724,7 +842,15 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             <AdSlot
               slot={AD_SLOTS.articleSidebarTop}
               minHeight={250}
-              fallback={editorsPick && <EditorsPick article={editorsPick} />}
+              fallback={
+                editorsPick && (
+                  <EditorsPick
+                    article={editorsPick}
+                    sourceArticleId={resolvedArticleId}
+                    sourceArticleSlug={article.slug}
+                  />
+                )
+              }
             />
 
             <section aria-labelledby="you-may-like-heading" className="mt-8">
@@ -740,7 +866,18 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                     key={item.slug}
                     className={cn("py-4", i < youMayLike.length - 1 && "border-b border-dotted border-ink/40")}
                   >
-                    <Link href={`/articles/${item.slug}`} className="group block">
+                    <Link
+                      href={`/articles/${item.slug}`}
+                      data-analytics-event="related_article_click"
+                      data-analytics-source-article-id={resolvedArticleId}
+                      data-analytics-source-article-slug={article.slug}
+                      data-analytics-target-slug={item.slug}
+                      data-analytics-target-category-slug={item.categorySlug}
+                      data-analytics-target-type="article"
+                      data-analytics-link-location="you_may_like"
+                      data-analytics-position={String(i + 1)}
+                      className="group block"
+                    >
                       {i === 0 && (
                         <div className="relative mb-3 aspect-[16/9] overflow-hidden border-2 border-ink bg-slate-900">
                           <Image
@@ -773,7 +910,15 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
               slot={AD_SLOTS.articleSidebarSticky}
               minHeight={600}
               className="mt-8"
-              fallback={moreToRead.length > 0 && <MoreToRead articles={moreToRead} />}
+              fallback={
+                moreToRead.length > 0 && (
+                  <MoreToRead
+                    articles={moreToRead}
+                    sourceArticleId={resolvedArticleId}
+                    sourceArticleSlug={article.slug}
+                  />
+                )
+              }
             />
 
             {/* Latest News: 5 newest posts */}
@@ -790,7 +935,18 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                     key={item.slug}
                     className={cn("py-3.5", i < latestNews.length - 1 && "border-b border-dotted border-ink/40")}
                   >
-                    <Link href={`/articles/${item.slug}`} className="group flex items-start gap-3">
+                    <Link
+                      href={`/articles/${item.slug}`}
+                      data-analytics-event="related_article_click"
+                      data-analytics-source-article-id={resolvedArticleId}
+                      data-analytics-source-article-slug={article.slug}
+                      data-analytics-target-slug={item.slug}
+                      data-analytics-target-category-slug={item.categorySlug}
+                      data-analytics-target-type="article"
+                      data-analytics-link-location="sidebar_latest"
+                      data-analytics-position={String(i + 1)}
+                      className="group flex items-start gap-3"
+                    >
                       <span
                         aria-hidden="true"
                         className={cn(
@@ -836,6 +992,14 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
                       />
                       <Link
                         href={`/live/${blog.slug}`}
+                        data-analytics-event="related_article_click"
+                        data-analytics-source-article-id={resolvedArticleId}
+                        data-analytics-source-article-slug={article.slug}
+                        data-analytics-target-slug={blog.slug}
+                        data-analytics-target-category-slug={blog.categorySlug}
+                        data-analytics-target-type="live_blog"
+                        data-analytics-link-location="sidebar_live_blog"
+                        data-analytics-position={String(i + 1)}
                         className={cn(
                           "group block py-3.5",
                           i < liveBlogs.length - 1 && "border-b border-dotted border-ink/40"
@@ -884,8 +1048,18 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
           Related Reading
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {relatedArticles.map((rel) => (
-            <ArticleCard key={rel.slug} article={rel} />
+          {relatedArticles.map((rel, i) => (
+            <ArticleCard
+              key={rel.slug}
+              article={rel}
+              tracking={{
+                event: "related_article_click",
+                linkLocation: "related_reading",
+                sourceArticleId: resolvedArticleId,
+                sourceArticleSlug: article.slug,
+                resultPosition: i + 1,
+              }}
+            />
           ))}
         </div>
       </section>

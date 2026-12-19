@@ -62,7 +62,21 @@ export default async function AuthorProfilePage({ params }: AuthorPageProps) {
           )}
           <nav className="mt-3 flex flex-wrap gap-3 text-xs font-semibold text-crimson" aria-label="Author social profiles">
             {Object.entries(author.socialLinks).map(([network, url]) => (
-              <a key={network} href={url} target="_blank" rel="noopener noreferrer" className="capitalize hover:underline">{network}</a>
+              <a
+                key={network}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                data-analytics-event="social_click"
+                data-analytics-social-network={network.toLowerCase()}
+                data-analytics-link-location="author_profile"
+                data-analytics-author-id={author.id}
+                data-analytics-author-slug={author.slug}
+                data-analytics-link-url={url}
+                className="capitalize hover:underline"
+              >
+                {network}
+              </a>
             ))}
           </nav>
         </div>

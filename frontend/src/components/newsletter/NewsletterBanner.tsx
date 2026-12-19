@@ -2,6 +2,11 @@
 
 import { useState } from "react";
 import { AlertCircle, Check, Loader2, Mail } from "lucide-react";
+import {
+  ANALYTICS_EVENTS,
+  normalizeNewsletterLocation,
+  trackEvent,
+} from "@/lib/analytics";
 
 interface NewsletterResponse {
   ok?: boolean;
@@ -61,6 +66,10 @@ export function NewsletterBanner({ id = "newsletter" }: NewsletterBannerProps) {
       setStatus("success");
       setFeedback("You're subscribed! Look out for the next Klientyora weekly edition.");
       setEmail("");
+      trackEvent(ANALYTICS_EVENTS.newsletterSignup, {
+        form_location: normalizeNewsletterLocation(id),
+        signup_status: "subscribed",
+      });
     } else if (res.status === 429) {
       // Rate limited: too many sign-up attempts from this connection.
       setStatus("error");

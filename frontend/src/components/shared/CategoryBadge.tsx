@@ -6,6 +6,7 @@ interface CategoryBadgeProps {
   categorySlug: CategorySlug;
   useShortLabel?: boolean;
   clickable?: boolean;
+  linkLocation?: string;
   className?: string;
 }
 
@@ -13,6 +14,7 @@ export function CategoryBadge({
   categorySlug,
   useShortLabel = false,
   clickable = false,
+  linkLocation = "article_badge",
   className,
 }: CategoryBadgeProps) {
   const category = CATEGORY_MAP[categorySlug];
@@ -28,7 +30,14 @@ export function CategoryBadge({
 
   if (clickable) {
     return (
-      <Link href={`/category/${category.slug}`} className={badgeClasses}>
+      <Link
+        href={`/category/${category.slug}`}
+        data-analytics-event="category_click"
+        data-analytics-category-slug={category.slug}
+        data-analytics-category-name={category.name}
+        data-analytics-link-location={linkLocation}
+        className={badgeClasses}
+      >
         {label}
       </Link>
     );

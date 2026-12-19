@@ -5,6 +5,8 @@ import { searchArticles as searchStaticArticles } from "@/data/articles";
 import { CATEGORIES } from "@/data/categories";
 import { ArticleCard } from "@/components/shared/ArticleCard";
 import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
+import { SearchPageTracker } from "@/components/analytics/SearchPageTracker";
+import { sanitizeSearchTerm } from "@/lib/analytics";
 import { buildMetadata } from "@/lib/seo";
 import { connection } from "next/server";
 import { contentSource } from "@/lib/content-source";
@@ -36,8 +38,14 @@ export default async function SearchPage({
     results = searchStaticArticles(q);
   }
 
+  const trimmedQuery = q.trim();
+  const sanitizedQuery = sanitizeSearchTerm(trimmedQuery);
+
   return (
     <section className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-8 pb-14">
+      {trimmedQuery && (
+        <SearchPageTracker query={trimmedQuery} resultCount={results.length} />
+      )}
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Search" }]} />
 
       <div className="max-w-2xl">
@@ -97,8 +105,21 @@ export default async function SearchPage({
 
         {results.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {results.map((article) => (
-              <ArticleCard key={article.slug} article={article} />
+            {results.map((article, idx) => (
+              <ArticleCard
+                key={article.slug}
+                article={article}
+                tracking={
+                  sanitizedQuery
+                    ? {
+                        event: "search_result_click",
+                        searchTerm: sanitizedQuery,
+                        searchSurface: "search_page",
+                        resultPosition: idx + 1,
+                      }
+                    : undefined
+                }
+              />
             ))}
           </div>
         ) : (
@@ -115,6 +136,10 @@ export default async function SearchPage({
                 <Link
                   key={cat.slug}
                   href={`/category/${cat.slug}`}
+                  data-analytics-event="category_click"
+                  data-analytics-category-slug={cat.slug}
+                  data-analytics-category-name={cat.name}
+                  data-analytics-link-location="search_empty"
                   className="rounded-full border-2 border-ink bg-white px-4 py-1.5 text-xs font-semibold text-slate-800 hover:bg-ink hover:text-white"
                 >
                   {cat.name}

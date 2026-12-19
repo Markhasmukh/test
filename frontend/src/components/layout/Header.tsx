@@ -54,6 +54,10 @@ export function Header({ searchArticles, remoteSearchEnabled = false }: HeaderPr
                   href={href}
                   aria-label={category.name}
                   title={category.name}
+                  data-analytics-event="category_click"
+                  data-analytics-category-slug={category.slug}
+                  data-analytics-category-name={category.name}
+                  data-analytics-link-location="header_nav"
                   className={cn(
                     "rounded-full px-3 py-1.5 text-[14px] font-semibold whitespace-nowrap transition-all duration-150",
                     isActive
@@ -108,6 +112,10 @@ export function Header({ searchArticles, remoteSearchEnabled = false }: HeaderPr
                   <Link
                     key={category.slug}
                     href={href}
+                    data-analytics-event="category_click"
+                    data-analytics-category-slug={category.slug}
+                    data-analytics-category-name={category.name}
+                    data-analytics-link-location="mobile_nav"
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
                       "flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
