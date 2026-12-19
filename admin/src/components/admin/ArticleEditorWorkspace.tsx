@@ -86,10 +86,11 @@ export function ArticleEditorWorkspace({
     );
   });
   const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   const workspaceTopRef = useRef<HTMLDivElement | null>(null);
 
-  // Hydrate edit state once sessionStorage finishes loading in AdminStoreProvider
+  // Hydrate edit state once the backend bootstrap finishes loading in AdminStoreProvider
   useEffect(() => {
     if (!articleId || initializedFromStore || !hydrated) return;
     const found = getArticleById(articleId);
@@ -195,44 +196,55 @@ export function ArticleEditorWorkspace({
     }
   }
 
-  function persistArticle(targetStatus: ArticleStatus, activityNote: string) {
+  async function persistArticle(targetStatus: ArticleStatus) {
     const payload = draftToSavePayload(draft, targetStatus);
 
     if (savedArticleId) {
-      updateArticle(savedArticleId, payload, activityNote);
+      const updated = await updateArticle(savedArticleId, payload);
       setDraft((prev) => ({
         ...prev,
         id: savedArticleId,
-        status: targetStatus,
-        slug: payload.slug,
+        status: updated.status,
+        slug: updated.slug,
       }));
-    } else {
-      const created = createArticle(payload);
-      setSavedArticleId(created.id);
-      setDraft((prev) => ({
-        ...prev,
-        id: created.id,
-        status: targetStatus,
-        slug: created.slug,
-      }));
-      if (typeof window !== "undefined") {
-        window.history.replaceState(
-          null,
-          "",
-          `/admin/articles/${created.id}/edit`
-        );
-      }
+      return updated;
     }
-
-    return payload;
+    const created = await createArticle(payload);
+    setSavedArticleId(created.id);
+    setDraft((prev) => ({
+      ...prev,
+      id: created.id,
+      status: created.status,
+      slug: created.slug,
+    }));
+    if (typeof window !== "undefined") {
+      window.history.replaceState(
+        null,
+        "",
+        `/admin/articles/${created.id}/edit`
+      );
+    }
+    return created;
   }
 
-  function handleSaveDraft() {
-    const saved = persistArticle("draft", "Saved article draft");
-    showToast({
-      title: "Draft saved",
-      description: `'${saved.title}' saved as draft.`,
-    });
+  async function handleSaveDraft() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saved = await persistArticle("draft");
+      showToast({
+        title: "Draft saved",
+        description: `'${saved.title}' saved to PostgreSQL.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not save draft",
+        description: error instanceof Error ? error.message : "Save failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   function handleRequestPublish() {
@@ -248,15 +260,27 @@ export function ArticleEditorWorkspace({
     setPublishConfirmOpen(true);
   }
 
-  function handleConfirmPublish() {
-    const saved = persistArticle("published", "Published article");
-    showToast({
-      title: "Article published",
-      description: `'${saved.title}' is now marked published.`,
-    });
+  async function handleConfirmPublish() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saved = await persistArticle("published");
+      showToast({
+        title: "Article published",
+        description: `'${saved.title}' is now published in PostgreSQL.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not publish article",
+        description: error instanceof Error ? error.message : "Publish failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
-  function handleSchedulePublish() {
+  async function handleSchedulePublish() {
     const issues = validateArticleForPublish(draft);
     if (issues.length > 0) {
       showToast({
@@ -266,11 +290,23 @@ export function ArticleEditorWorkspace({
       });
       return;
     }
-    const saved = persistArticle("scheduled", "Scheduled article publication");
-    showToast({
-      title: "Publication scheduled",
-      description: `Scheduled for ${saved.publishedAt} at ${saved.publishTime} (${saved.timezone}).`,
-    });
+    if (saving) return;
+    setSaving(true);
+    try {
+      const saved = await persistArticle("scheduled");
+      showToast({
+        title: "Publication scheduled",
+        description: `Scheduled for ${saved.publishedAt} at ${saved.publishTime} (${saved.timezone}).`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not schedule article",
+        description: error instanceof Error ? error.message : "Schedule failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (

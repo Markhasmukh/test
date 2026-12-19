@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Article } from "@/data/articles";
 import { getArticlesByCategory } from "@/data/articles";
 import { getAuthorById } from "@/data/authors";
+import { EmptySection } from "@/components/shared/EmptySection";
 import { CATEGORY_MAP, type CategoryDefinition, type CategorySlug } from "@/data/categories";
 import { RuledHeading } from "@/components/shared/RuledHeading";
 import { cardTitle, Meta, Subtopic, Thumb, toCardArticle } from "@/components/home/sectionParts";
@@ -269,8 +270,8 @@ export function CategorySections({ from = 0, to = SECTIONS.length, articleGroups
     <>
       {SECTIONS.slice(from, to).map(({ slug, title, Layout, dark, tint, count = 4 }) => {
         const category = CATEGORY_MAP[slug];
-        const articles = (articleGroups?.[slug] ?? getArticlesByCategory(slug)).slice(0, count);
-        if (articles.length === 0) return null;
+        // With database content, a category with no articles stays empty: never mix in demo files.
+        const articles = (articleGroups ? articleGroups[slug] ?? [] : getArticlesByCategory(slug)).slice(0, count);
         const headingId = `section-${slug}-heading`;
 
         const inner = (
@@ -283,7 +284,11 @@ export function CategorySections({ from = 0, to = SECTIONS.length, articleGroups
               hrefLabel={`More ${category.shortName}`}
               dark={dark}
             />
-            <Layout category={category} articles={articles} />
+            {articles.length > 0 ? (
+              <Layout category={category} articles={articles} />
+            ) : (
+              <EmptySection dark={dark} message={`No ${category.shortName} articles yet. New stories will appear here.`} />
+            )}
           </>
         );
 

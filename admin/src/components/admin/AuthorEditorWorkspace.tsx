@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -12,6 +12,7 @@ import { AuthorAvatar } from "@/components/admin/AuthorAvatar";
 import { StatusBadge } from "@/components/admin/StatusBadge";
 import { FormField } from "@/components/admin/FormField";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
+import { LoadingState } from "@/components/admin/LoadingState";
 import { cn, formatDisplayDate, slugify } from "@/lib/utils";
 import type { AdminAuthor, AuthorStatus } from "@/types/admin";
 
@@ -44,6 +45,7 @@ function emptyAuthor(): Omit<AdminAuthor, "id" | "joinedAt"> {
 export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) {
   const router = useRouter();
   const {
+    hydrated,
     authors,
     articles,
     categories,
@@ -55,6 +57,8 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
 
   const existing = authorId ? getAuthorById(authorId) : undefined;
   const isEditMode = Boolean(authorId && existing);
+  const [initialized, setInitialized] = useState(!authorId || Boolean(existing));
+  const [saving, setSaving] = useState(false);
 
   const [form, setForm] = useState<Omit<AdminAuthor, "id" | "joinedAt">>(() =>
     existing
@@ -80,17 +84,44 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!authorId || initialized || !hydrated) return;
+    const found = getAuthorById(authorId);
+    if (found) {
+      setForm({
+        slug: found.slug,
+        name: found.name,
+        role: found.role,
+        avatar: found.avatar,
+        bio: found.bio,
+        expertise: [...found.expertise],
+        topicsCovered: [...found.topicsCovered],
+        location: found.location,
+        status: found.status,
+        socialLinks: { ...found.socialLinks },
+        seoTitle: found.seoTitle,
+        metaDescription: found.metaDescription,
+      });
+      setSlugTouched(true);
+    }
+    setInitialized(true);
+  }, [authorId, initialized, hydrated, getAuthorById]);
+
   const authorArticles = useMemo(() => {
     if (!authorId) return [];
     return articles.filter((a) => a.authorId === authorId);
   }, [articles, authorId]);
 
-  if (authorId && !existing) {
+  if (authorId && !hydrated) {
+    return <LoadingState label="Loading author profile..." />;
+  }
+
+  if (authorId && hydrated && !existing) {
     return (
       <div className="mx-auto max-w-xl rounded-lg border border-border bg-white p-8 text-center shadow-sm">
         <h1 className="text-[18px] font-bold text-ink">Author not found</h1>
         <p className="mt-1 text-[13px] text-muted">
-          This author profile does not exist in the current demo session ({authors.length} authors loaded).
+          This author profile could not be found in PostgreSQL ({authors.length} authors loaded).
         </p>
         <Link
           href="/admin/authors"
@@ -128,8 +159,9 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
     }));
   }
 
-  function handleSave(e: React.FormEvent) {
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     if (!form.name.trim() || !form.role.trim()) {
       setError("Full name and professional title/role are required.");
       return;
@@ -142,19 +174,32 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
       metaDescription: form.metaDescription || form.bio.slice(0, 155),
     };
 
-    if (isEditMode && authorId) {
-      updateAuthor(authorId, payload);
+    setSaving(true);
+    try {
+      if (isEditMode && authorId) {
+        await updateAuthor(authorId, payload);
+        showToast({
+          title: "Author profile updated",
+          description: `Saved editorial profile for ${payload.name}.`,
+        });
+      } else {
+        const created = await createAuthor(payload);
+        showToast({
+          title: "Author created",
+          description: `${created.name} saved to PostgreSQL.`,
+        });
+        router.replace(`/admin/authors/${created.id}/edit`);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not save author.";
+      setError(msg);
       showToast({
-        title: "Author profile updated",
-        description: `Saved editorial profile for ${payload.name}.`,
+        title: "Could not save author",
+        description: msg,
+        variant: "error",
       });
-    } else {
-      const created = createAuthor(payload);
-      showToast({
-        title: "Author created (Demo)",
-        description: `${created.name} added to the Klientyora author directory.`,
-      });
-      router.replace(`/admin/authors/${created.id}/edit`);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -181,11 +226,12 @@ export function AuthorEditorWorkspace({ authorId }: AuthorEditorWorkspaceProps) 
         </div>
         <button
           type="button"
+          disabled={saving}
           onClick={handleSave}
-          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+          className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
         >
           <Save className="h-4 w-4" />
-          <span>{isEditMode ? "Save Author Profile" : "Create Author"}</span>
+          <span>{saving ? "Saving..." : isEditMode ? "Save Author Profile" : "Create Author"}</span>
         </button>
       </div>
 

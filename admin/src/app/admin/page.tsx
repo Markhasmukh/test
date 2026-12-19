@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,12 +24,7 @@ import {
   X,
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import {
-  AUDIENCE_DATASETS,
-  TODAY_AUDIENCE,
-  YESTERDAY_AUDIENCE,
-  buildCustomRangeAudience,
-} from "@/data/admin/analytics";
+import { adminApi, type AdminAnalyticsResponse } from "@/lib/admin-api";
 import { useToast } from "@/components/admin/Toast";
 import { AudienceAreaChart } from "@/components/admin/AudienceAreaChart";
 import { PublishingBarChart } from "@/components/admin/PublishingBarChart";
@@ -54,18 +49,28 @@ import type {
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const { articles, authors, categories, liveBlogs, activities, siteSettings } =
+  const { articles, authors, categories, liveBlogs, activities, siteSettings, refreshAll } =
     useAdminStore();
   const { showToast } = useToast();
 
-  // Top Command Bar State (mirrors reference search/filter panel)
+  const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const weekAgoIso = useMemo(
+    () => new Date(Date.now() - 6 * 86_400_000).toISOString().slice(0, 10),
+    []
+  );
+  const yesterdayIso = useMemo(
+    () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
+    []
+  );
+
+  // Top Command Bar State
   const [headerFilter, setHeaderFilter] = useState<DashboardDatePreset>("today");
-  const [customStart, setCustomStart] = useState("2026-12-12");
-  const [customEnd, setCustomEnd] = useState("2026-12-18");
+  const [customStart, setCustomStart] = useState(weekAgoIso);
+  const [customEnd, setCustomEnd] = useState(todayIso);
   const [customPickerOpen, setCustomPickerOpen] = useState(false);
   const [chartOverrideRange, setChartOverrideRange] =
     useState<DateRangeOption | null>(null);
-  const [darkPanelMode, setDarkPanelMode] = useState<"map" | "chart">("map");
+  const [darkPanelMode, setDarkPanelMode] = useState<"map" | "chart">("chart");
 
   const [recentQuery, setRecentQuery] = useState("");
   const [recentStatus, setRecentStatus] = useState<"all" | ArticleStatus>("all");
@@ -73,13 +78,29 @@ export default function AdminDashboardPage() {
   const [sortBy, setSortBy] = useState<"newest" | "views">("newest");
   const [refreshing, setRefreshing] = useState(false);
   const [previewArticle, setPreviewArticle] = useState<AdminArticle | null>(null);
+  const [analytics, setAnalytics] = useState<AdminAnalyticsResponse | null>(null);
 
-  const audience = useMemo(() => {
-    if (chartOverrideRange) return AUDIENCE_DATASETS[chartOverrideRange];
-    if (headerFilter === "today") return TODAY_AUDIENCE;
-    if (headerFilter === "yesterday") return YESTERDAY_AUDIENCE;
-    return buildCustomRangeAudience(customStart, customEnd);
-  }, [chartOverrideRange, headerFilter, customStart, customEnd]);
+  useEffect(() => {
+    let active = true;
+    const params = chartOverrideRange
+      ? { range: chartOverrideRange }
+      : headerFilter === "today"
+        ? { start: todayIso, end: todayIso }
+        : headerFilter === "yesterday"
+          ? { start: yesterdayIso, end: yesterdayIso }
+          : { start: customStart, end: customEnd };
+    adminApi
+      .getAnalytics(params)
+      .then((res) => {
+        if (active) setAnalytics(res);
+      })
+      .catch(() => {
+        if (active) setAnalytics(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chartOverrideRange, headerFilter, customStart, customEnd, todayIso, yesterdayIso, articles.length]);
 
   const activeFilterLabel = useMemo(() => {
     if (chartOverrideRange) return chartOverrideRange.toUpperCase();
@@ -88,12 +109,23 @@ export default function AdminDashboardPage() {
     return `${formatDisplayDate(customStart)} – ${formatDisplayDate(customEnd)}`;
   }, [chartOverrideRange, headerFilter, customStart, customEnd]);
 
+  const nextScheduled = useMemo(() => {
+    const dates = articles
+      .filter((a) => a.status === "scheduled" && a.publishedAt)
+      .map((a) => a.publishedAt)
+      .sort();
+    return dates[0] ?? "";
+  }, [articles]);
+
   const kpis = useMemo(() => {
     const published = articles.filter((a) => a.status === "published").length;
     const drafts = articles.filter((a) => a.status === "draft").length;
     const scheduled = articles.filter((a) => a.status === "scheduled").length;
     const inReview = articles.filter((a) => a.status === "in_review").length;
     const liveStreams = liveBlogs.filter((b) => b.status === "live").length;
+    const totalArticleViews =
+      analytics?.counts.totalArticleViews ??
+      articles.reduce((sum, a) => sum + a.views, 0);
     return {
       total: articles.length,
       published,
@@ -102,9 +134,22 @@ export default function AdminDashboardPage() {
       inReview,
       liveStreams,
       authorsCount: authors.length,
-      viewsLabel: formatCompactNumber(audience.pageViews),
+      totalArticleViews,
+      viewsLabel: formatCompactNumber(totalArticleViews),
     };
-  }, [articles, authors.length, liveBlogs, audience.pageViews]);
+  }, [articles, authors.length, liveBlogs, analytics]);
+
+  const series = useMemo(
+    () =>
+      (analytics?.series ?? []).map((pt) => ({
+        label: pt.label,
+        pageViews: pt.pageViews,
+        uniqueVisitors: pt.uniqueVisitors,
+        sessions: pt.sessions,
+        publishedCount: pt.publishedCount,
+      })),
+    [analytics]
+  );
 
   const categoryStats = useMemo(() => {
     const rows = categories.map((cat) => {
@@ -144,16 +189,29 @@ export default function AdminDashboardPage() {
     return sorted.slice(0, 5);
   }, [articles, recentStatus, recentCategory, recentQuery, sortBy]);
 
-  function handleRefresh() {
+  async function handleRefresh() {
     setRefreshing(true);
-    window.setTimeout(() => {
-      setRefreshing(false);
+    try {
+      await refreshAll();
+      const params = chartOverrideRange
+        ? { range: chartOverrideRange }
+        : { start: customStart, end: customEnd };
+      const fresh = await adminApi.getAnalytics(params);
+      setAnalytics(fresh);
       showToast({
         title: "Newsroom metrics refreshed",
-        description: `Synchronized demo dashboard for ${activeFilterLabel}.`,
+        description: `Synchronized live PostgreSQL data for ${activeFilterLabel}.`,
         variant: "info",
       });
-    }, 380);
+    } catch (error) {
+      showToast({
+        title: "Refresh failed",
+        description: error instanceof Error ? error.message : "Could not reach backend.",
+        variant: "error",
+      });
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   return (
@@ -187,7 +245,7 @@ export default function AdminDashboardPage() {
               <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
             </span>
             <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-[#3D5251] pr-1">
-              Dec 18, 2026
+              {formatDisplayDate(todayIso)}
             </span>
           </div>
 
@@ -294,7 +352,7 @@ export default function AdminDashboardPage() {
                       type="date"
                       value={customEnd}
                       min={customStart}
-                      max="2026-12-31"
+                      max={todayIso}
                       onChange={(e) => {
                         setChartOverrideRange(null);
                         setHeaderFilter("custom");
@@ -415,7 +473,7 @@ export default function AdminDashboardPage() {
             {kpis.total}
           </p>
           <p className="mt-2 text-[11px] font-semibold text-[#EED49B]">
-            +4 this wk · {kpis.inReview} review
+            {kpis.inReview} in review
           </p>
         </div>
 
@@ -463,7 +521,7 @@ export default function AdminDashboardPage() {
             {kpis.scheduled}
           </p>
           <p className="mt-2 text-[11px] font-semibold text-muted">
-            Next Dec 19
+            {nextScheduled ? `Next ${formatDisplayDate(nextScheduled)}` : "None queued"}
           </p>
         </div>
 
@@ -495,7 +553,7 @@ export default function AdminDashboardPage() {
             {kpis.viewsLabel}
           </p>
           <p className="mt-2 truncate text-[11px] font-bold text-white/90">
-            {activeFilterLabel} · {audience.pageViewsDelta}
+            Stored article views
           </p>
         </div>
       </section>
@@ -620,23 +678,23 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#B8C9C7]">
-                  Page Views
+                  Article Views
                 </p>
                 <p className="mt-0.5 text-[24px] font-extrabold tracking-tight tabular-nums">
-                  {formatCompactNumber(audience.pageViews)}
+                  {formatCompactNumber(kpis.totalArticleViews)}
                 </p>
               </div>
               <div className="text-center">
                 <span className="rounded-full bg-[#314342] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#D49E35]">
-                  {activeFilterLabel} · Demo
+                  {activeFilterLabel} · Live DB
                 </span>
               </div>
               <div className="text-right">
                 <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#B8C9C7]">
-                  Visitors
+                  Subscribers
                 </p>
                 <p className="mt-0.5 text-[24px] font-extrabold tracking-tight tabular-nums">
-                  {formatCompactNumber(audience.uniqueVisitors)}
+                  {formatCompactNumber(analytics?.counts.activeSubscribers ?? 0)}
                 </p>
               </div>
             </div>
@@ -646,9 +704,12 @@ export default function AdminDashboardPage() {
               {darkPanelMode === "map" ? (
                 <div className="rounded-[14px] bg-[#354847]/70 p-3">
                   <WorldReachMap showLabels />
+                  <p className="mt-2 text-center text-[10.5px] text-[#BFD0CE]">
+                    Regional telemetry requires an external analytics integration.
+                  </p>
                 </div>
               ) : (
-                <AudienceAreaChart data={audience.series} height={190} dark />
+                <AudienceAreaChart data={series} height={190} dark />
               )}
             </div>
 
@@ -707,23 +768,16 @@ export default function AdminDashboardPage() {
           {/* Bottom Gold Range Indicator (Matches PRICE $500 — $2500 slider) */}
           <div className="mt-6 pt-4 border-t border-white/10 space-y-3">
             <div className="flex items-center justify-between text-[10.5px] font-bold uppercase tracking-wider text-[#B8C9C7]">
-              <span>Sessions &amp; Engagement</span>
-              <span className="text-[#D49E35]">{audience.pageViewsDelta}</span>
-            </div>
-
-            <div className="relative flex items-center py-2">
-              <div className="h-[3px] w-full rounded-full bg-white/15" />
-              <div className="absolute left-[14%] right-[18%] h-[3px] rounded-full bg-[#D49E35]" />
-              <span className="absolute left-[14%] h-3.5 w-3.5 -translate-x-1/2 rounded-full bg-[#D49E35] ring-4 ring-[#3D5251]" />
-              <span className="absolute right-[18%] h-3.5 w-3.5 translate-x-1/2 rounded-full bg-[#D49E35] ring-4 ring-[#3D5251]" />
+              <span>Database Inventory</span>
+              <span className="text-[#D49E35]">PostgreSQL Live</span>
             </div>
 
             <div className="flex items-center justify-between gap-2">
               <span className="rounded-full bg-[#D49E35] px-3 py-1 text-[11px] font-extrabold text-white tabular-nums">
-                {formatNumber(audience.sessions)} Sessions
+                {formatNumber(analytics?.counts.mediaCount ?? 0)} Media Assets
               </span>
               <span className="rounded-full bg-[#D49E35] px-3 py-1 text-[11px] font-extrabold text-white tabular-nums">
-                {audience.avgEngagement} Avg Time
+                {formatNumber(kpis.liveStreams)} Live Desks
               </span>
             </div>
           </div>
@@ -744,13 +798,10 @@ export default function AdminDashboardPage() {
               </p>
             </div>
             <span className="rounded-full bg-[#FBF4E4] px-3 py-1 text-[11px] font-bold text-[#B37E18]">
-              Goal: {audience.publishingTargetPerWeek}/wk
+              {kpis.published} published
             </span>
           </div>
-          <PublishingBarChart
-            data={audience.series}
-            targetPerBucket={audience.targetPerBucket ?? 2}
-          />
+          <PublishingBarChart data={series} targetPerBucket={1} />
         </section>
 
         {/* Category Performance */}

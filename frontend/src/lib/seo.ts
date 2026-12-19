@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { Article } from "@/data/articles";
 import type { Author } from "@/data/authors";
 import type { CategoryDefinition } from "@/data/categories";
+import { resolveCdnImageUrl } from "./media-url";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "./utils";
 
 interface BuildMetaInput {
@@ -30,7 +31,8 @@ export function buildMetadata({
   canonicalUrl: canonicalOverride,
 }: BuildMetaInput): Metadata {
   const canonicalUrl = canonicalOverride ?? `${SITE_URL}${path === "/" ? "" : path}`;
-  const fullImage = image.startsWith("http") ? image : `${SITE_URL}${image}`;
+  const resolvedImage = resolveCdnImageUrl(image) || "/images/articles/hero-ai-agents.jpg";
+  const fullImage = resolvedImage.startsWith("http") ? resolvedImage : `${SITE_URL}${resolvedImage}`;
 
   return {
     title,

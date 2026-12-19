@@ -58,31 +58,40 @@ export default function TagsPage() {
     setFormDesc(tag.description);
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!formName.trim()) return;
-    if (modalMode === "create") {
-      const created = createTag({
-        name: formName,
-        slug: formSlug || slugify(formName),
-        description: formDesc,
-      });
+    try {
+      if (modalMode === "create") {
+        const created = await createTag({
+          name: formName.trim(),
+          slug: formSlug || slugify(formName),
+          description: formDesc.trim(),
+        });
+        showToast({
+          title: "Tag created",
+          description: `Added #${created.slug} to taxonomy.`,
+        });
+      } else if (modalMode === "edit" && editingId) {
+        const updated = await updateTag(editingId, {
+          name: formName.trim(),
+          slug: slugify(formSlug || formName),
+          description: formDesc.trim(),
+        });
+        if (selectedTag?.id === editingId) setSelectedTag(updated);
+        showToast({
+          title: "Tag updated",
+          description: `Saved changes for ${updated.name}.`,
+        });
+      }
+      setModalMode(null);
+    } catch (error) {
       showToast({
-        title: "Tag created",
-        description: `Added #${created.slug} to taxonomy.`,
-      });
-    } else if (modalMode === "edit" && editingId) {
-      updateTag(editingId, {
-        name: formName.trim(),
-        slug: slugify(formSlug || formName),
-        description: formDesc.trim(),
-      });
-      showToast({
-        title: "Tag updated",
-        description: `Saved changes for ${formName.trim()}.`,
+        title: "Tag operation failed",
+        description: error instanceof Error ? error.message : "Could not save tag.",
+        variant: "error",
       });
     }
-    setModalMode(null);
   }
 
   const inspectedArticles = selectedTag ? articlesForTag(selectedTag.slug) : [];
@@ -373,16 +382,26 @@ export default function TagsPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          deleteTag(deleteTarget.id);
-          if (selectedTag?.id === deleteTarget.id) setSelectedTag(null);
-          showToast({
-            title: "Tag deleted",
-            description: `Removed #${deleteTarget.slug} and detached it from articles.`,
-            variant: "info",
-          });
+          const target = deleteTarget;
+          void deleteTag(target.id)
+            .then(() => {
+              if (selectedTag?.id === target.id) setSelectedTag(null);
+              showToast({
+                title: "Tag deleted",
+                description: `Removed #${target.slug} and detached it from articles.`,
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not delete tag",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
         }}
         title="Delete this tag?"
-        description="Deleting a tag detaches it from associated articles in your current demo session."
+        description="Deleting a tag removes it from PostgreSQL and detaches it from associated articles."
         confirmLabel="Delete Tag"
         variant="danger"
       />

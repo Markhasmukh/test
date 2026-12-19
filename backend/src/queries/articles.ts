@@ -1,6 +1,7 @@
 import { getPool } from "../db.ts";
 import { parseArticleContent } from "../schemas/content.ts";
 import type { ArticleDetail, ArticleSummary, Page } from "../types.ts";
+import { resolveDbImageUrl } from "./media-url.ts";
 
 type ArticleRow = {
   id: string;
@@ -43,8 +44,8 @@ function mapSummary(row: ArticleRow): ArticleSummary {
   return {
     slug: row.slug, title: row.title, subtitle: row.subtitle, excerpt: row.excerpt,
     categorySlug: row.category_slug, categoryName: row.category_name, subtopic: row.subtopic,
-    authorSlug: row.author_slug, authorName: row.author_name, authorAvatar: row.author_avatar,
-    publishedAt: new Date(row.published_at).toISOString(), image: row.image, imageAlt: row.image_alt,
+    authorSlug: row.author_slug, authorName: row.author_name, authorAvatar: resolveDbImageUrl(row.author_avatar),
+    publishedAt: new Date(row.published_at).toISOString(), image: resolveDbImageUrl(row.image), imageAlt: row.image_alt,
     readingMinutes: row.reading_minutes, isFeaturedHero: row.is_featured_hero,
     trendingRank: row.trending_rank,
   };
@@ -56,7 +57,7 @@ function mapDetail(row: ArticleRow): ArticleDetail {
     heroTitleHighlight: row.hero_title_highlight, status: row.status,
     updatedAt: new Date(row.updated_at).toISOString(), seoTitle: row.seo_title,
     seoDescription: row.seo_description, canonicalUrl: row.canonical_url,
-    ogImage: row.og_image, content: parseArticleContent(row.content, row.slug),
+    ogImage: resolveDbImageUrl(row.og_image), content: parseArticleContent(row.content, row.slug),
   };
 }
 

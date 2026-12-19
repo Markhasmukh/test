@@ -10,9 +10,11 @@ import {
   Upload,
 } from "lucide-react";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
+import { useToast } from "@/components/admin/Toast";
 import { useAdminStore } from "@/context/AdminStoreContext";
+import { uploadMediaFile } from "@/lib/media-client";
 import { cn } from "@/lib/utils";
-import type { AdminMediaItem, ArticleBlock, MediaFormat } from "@/types/admin";
+import type { AdminMediaItem, ArticleBlock } from "@/types/admin";
 import {
   extractFilenameFromPath,
   type ArticleDraftState,
@@ -32,7 +34,9 @@ interface Step04Props {
 type InlineImageBlock = Extract<ArticleBlock, { type: "image" }>;
 
 export function Step04Images({ draft, onUpdate }: Step04Props) {
-  const { addMediaItem } = useAdminStore();
+  const { registerUploadedMedia } = useAdminStore();
+  const { showToast } = useToast();
+  const [uploadingTarget, setUploadingTarget] = useState<"featured" | "inline" | null>(null);
 
   const [pickerTarget, setPickerTarget] = useState<
     | { mode: "featured" }
@@ -100,7 +104,7 @@ export function Step04Images({ draft, onUpdate }: Step04Props) {
     });
   }
 
-  function handleFileUpload(
+  async function handleFileUpload(
     e: React.ChangeEvent<HTMLInputElement>,
     target: "featured" | "inline"
   ) {
@@ -108,43 +112,31 @@ export function Step04Images({ draft, onUpdate }: Step04Props) {
     e.target.value = "";
     if (!file) return;
 
-    const ext = file.name.split(".").pop()?.toUpperCase();
-    const format: MediaFormat =
-      ext === "JPG" || ext === "JPEG"
-        ? "JPG"
-        : ext === "WEBP"
-          ? "WEBP"
-          : ext === "SVG"
-            ? "SVG"
-            : "PNG";
-
-    const sizeLabel = `${Math.max(1, Math.round(file.size / 1024))} KB`;
-    const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      const created = addMediaItem({
-        filename: file.name,
-        url: reader.result,
-        alt: baseName,
-        caption: "",
-        width: 1280,
-        height: 720,
-        sizeBytes: file.size,
-        sizeLabel,
-        format,
-        folder: "uploads",
+    setUploadingTarget(target);
+    try {
+      const created = await uploadMediaFile(file, {
+        folder: "articles",
         uploadedBy: "Editorial Studio",
       });
-
+      registerUploadedMedia(created);
       if (target === "featured") {
         applyMediaToFeatured(created);
       } else {
         addInlineImageBlock(created);
       }
-    };
-    reader.readAsDataURL(file);
+      showToast({
+        title: "Image optimized & uploaded",
+        description: `${created.filename} → AVIF (${created.sizeLabel}, ${created.width}×${created.height})`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Image upload failed",
+        description: error instanceof Error ? error.message : "Could not upload image.",
+        variant: "error",
+      });
+    } finally {
+      setUploadingTarget(null);
+    }
   }
 
   const featuredFilename =
@@ -167,17 +159,18 @@ export function Step04Images({ draft, onUpdate }: Step04Props) {
             <input
               ref={featuredUploadRef}
               type="file"
-              accept="image/*"
-              onChange={(e) => handleFileUpload(e, "featured")}
+              accept=".jpg,.jpeg,.png,.webp,.avif,.gif,image/jpeg,image/png,image/webp,image/avif,image/gif"
+              onChange={(e) => void handleFileUpload(e, "featured")}
               className="hidden"
             />
             <button
               type="button"
+              disabled={uploadingTarget === "featured"}
               onClick={() => featuredUploadRef.current?.click()}
               className={wizardSecondaryButtonClass}
             >
               <Upload className="h-4 w-4 text-[#3D5251]" />
-              Upload Image
+              {uploadingTarget === "featured" ? "Optimizing..." : "Upload Image"}
             </button>
             <button
               type="button"
@@ -415,17 +408,18 @@ export function Step04Images({ draft, onUpdate }: Step04Props) {
             <input
               ref={inlineUploadRef}
               type="file"
-              accept="image/*"
-              onChange={(e) => handleFileUpload(e, "inline")}
+              accept=".jpg,.jpeg,.png,.webp,.avif,.gif,image/jpeg,image/png,image/webp,image/avif,image/gif"
+              onChange={(e) => void handleFileUpload(e, "inline")}
               className="hidden"
             />
             <button
               type="button"
+              disabled={uploadingTarget === "inline"}
               onClick={() => inlineUploadRef.current?.click()}
               className={wizardSecondaryButtonClass}
             >
               <Upload className="h-4 w-4 text-[#3D5251]" />
-              Upload Inline Image
+              {uploadingTarget === "inline" ? "Optimizing..." : "Upload Inline Image"}
             </button>
             <button
               type="button"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -24,20 +24,41 @@ import type { SeoConfig } from "@/types/admin";
 type SeoTab = "global" | "indexing" | "content" | "social";
 
 export default function SeoManagementPage() {
-  const { seoConfig, categories, authors, updateSeoConfig } = useAdminStore();
+  const { hydrated, seoConfig, categories, authors, updateSeoConfig } = useAdminStore();
   const { showToast } = useToast();
 
   const [tab, setTab] = useState<SeoTab>("global");
   const [form, setForm] = useState<SeoConfig>(() => structuredClone(seoConfig));
+  const [synced, setSynced] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [ogPickerOpen, setOgPickerOpen] = useState(false);
 
-  function handleSave() {
-    updateSeoConfig(form);
-    showToast({
-      title: "SEO configuration saved (Demo)",
-      description:
-        "Metadata templates, robots defaults, and Open Graph previews updated locally.",
-    });
+  useEffect(() => {
+    if (hydrated && !synced) {
+      setForm(structuredClone(seoConfig));
+      setSynced(true);
+    }
+  }, [hydrated, synced, seoConfig]);
+
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateSeoConfig(form);
+      showToast({
+        title: "SEO configuration saved",
+        description:
+          "Metadata templates, robots defaults, and Open Graph settings saved to PostgreSQL.",
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not save SEO settings",
+        description: error instanceof Error ? error.message : "Save failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -54,20 +75,21 @@ export default function SeoManagementPage() {
         actions={
           <button
             type="button"
+            disabled={saving}
             onClick={handleSave}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
           >
             <Save className="h-4 w-4" />
-            <span>Save SEO Settings</span>
+            <span>{saving ? "Saving..." : "Save SEO Settings"}</span>
           </button>
         }
       />
 
-      {/* Honest Demo Disclaimer */}
+      {/* Persistence Info */}
       <div className="flex items-center gap-2.5 rounded-[16px] bg-white px-4 py-3 text-[12.5px] text-[#243332] shadow-[0_6px_18px_-8px_rgba(36,51,50,0.12)]">
         <Info className="h-4 w-4 shrink-0 text-[#D49E35]" />
         <span>
-          Metadata previews reflect your local demo settings only and do not trigger live search engine crawling or ranking changes.
+          Global SEO settings are stored in PostgreSQL. Public pages continue using their active metadata pipeline unless explicitly configured to read this override.
         </span>
       </div>
 

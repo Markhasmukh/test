@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -36,46 +36,57 @@ type SettingsSection =
   | "security";
 
 export default function SettingsPage() {
-  const { siteSettings, updateSiteSettings } = useAdminStore();
+  const { hydrated, siteSettings, updateSiteSettings } = useAdminStore();
   const { showToast } = useToast();
 
   const [section, setSection] = useState<SettingsSection>("general");
   const [form, setForm] = useState<SiteSettings>(() =>
     structuredClone(siteSettings)
   );
+  const [synced, setSynced] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
 
-  // Password change UI state (demo only)
   const [currentPw, setCurrentPw] = useState("");
   const [newPw, setNewPw] = useState("");
   const [confirmPw, setConfirmPw] = useState("");
 
-  function handleSaveAll() {
-    updateSiteSettings(form);
-    showToast({
-      title: "Settings saved (Demo)",
-      description: `Updated publication ${section} settings locally.`,
-    });
+  useEffect(() => {
+    if (hydrated && !synced) {
+      setForm(structuredClone(siteSettings));
+      setSynced(true);
+    }
+  }, [hydrated, synced, siteSettings]);
+
+  async function handleSaveAll() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateSiteSettings(form);
+      showToast({
+        title: "Settings saved",
+        description: `Saved publication ${section} settings to PostgreSQL.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not save settings",
+        description: error instanceof Error ? error.message : "Save failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   function handlePasswordSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!currentPw || newPw.length < 8 || newPw !== confirmPw) {
-      showToast({
-        title: "Validation check",
-        description:
-          "Enter your current password and ensure the new password matches (min 8 chars).",
-        variant: "error",
-      });
-      return;
-    }
     setCurrentPw("");
     setNewPw("");
     setConfirmPw("");
     showToast({
-      title: "Password change simulated",
+      title: "Managed by server token",
       description:
-        "Frontend UI demonstration only — no real authentication backend was altered.",
+        "Admin API access currently uses ADMIN_API_TOKEN / MEDIA_ADMIN_TOKEN on the server. Per-user password auth/SSO is not configured yet.",
       variant: "info",
     });
   }
@@ -102,11 +113,12 @@ export default function SettingsPage() {
         actions={
           <button
             type="button"
+            disabled={saving}
             onClick={handleSaveAll}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
           >
             <Save className="h-4 w-4" />
-            <span>Save Changes</span>
+            <span>{saving ? "Saving..." : "Save Changes"}</span>
           </button>
         }
       />
@@ -260,13 +272,17 @@ export default function SettingsPage() {
                     Light Surface Wordmark
                   </p>
                   <div className="flex h-16 items-center justify-center rounded-lg border border-border bg-white p-3">
-                    <Image
-                      src={form.branding.logoLight}
-                      alt="Klientyora Light Logo"
-                      width={154}
-                      height={33}
-                      className="h-7 w-auto object-contain"
-                    />
+                    {form.branding.logoLight ? (
+                      <Image
+                        src={form.branding.logoLight}
+                        alt="Klientyora Light Logo"
+                        width={154}
+                        height={33}
+                        className="h-7 w-auto object-contain"
+                      />
+                    ) : (
+                      <span className="text-[12px] text-muted">No logo set</span>
+                    )}
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-canvas/60 p-4 space-y-2">
@@ -274,13 +290,17 @@ export default function SettingsPage() {
                     Dark Surface Wordmark
                   </p>
                   <div className="flex h-16 items-center justify-center rounded-lg bg-navy p-3">
-                    <Image
-                      src={form.branding.logoDark}
-                      alt="Klientyora White Logo"
-                      width={154}
-                      height={33}
-                      className="h-7 w-auto object-contain"
-                    />
+                    {form.branding.logoDark ? (
+                      <Image
+                        src={form.branding.logoDark}
+                        alt="Klientyora White Logo"
+                        width={154}
+                        height={33}
+                        className="h-7 w-auto object-contain"
+                      />
+                    ) : (
+                      <span className="text-[12px] text-slate-300">No logo set</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -654,7 +674,7 @@ export default function SettingsPage() {
               >
                 <h3 className="flex items-center gap-2 text-[14.5px] font-bold text-ink">
                   <KeyRound className="h-4 w-4 text-cobalt" />
-                  Password Update (UI Demonstration)
+                  Password Update (Requires User Accounts / SSO)
                 </h3>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <FormField label="Current Password" htmlFor="pw-cur">
@@ -690,7 +710,7 @@ export default function SettingsPage() {
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-canvas px-4 text-[12.5px] font-semibold text-ink hover:bg-slate-100 cursor-pointer"
                 >
                   <Lock className="h-3.5 w-3.5" />
-                  Update Password (Demo)
+                  View Auth Status
                 </button>
               </form>
             </>
@@ -708,7 +728,7 @@ export default function SettingsPage() {
                     Two-Factor Authentication (FIDO2 / Authenticator)
                   </p>
                   <p className="text-[12px] text-muted">
-                    Require phishing-resistant verification for editorial publishing actions (demo UI toggle).
+                    Saved preference only — enforcement requires per-user authentication / SSO.
                   </p>
                 </div>
                 <button
@@ -742,53 +762,60 @@ export default function SettingsPage() {
 
               <div className="space-y-2.5">
                 <h3 className="text-[13.5px] font-bold text-ink">
-                  Active Sessions (Demo)
+                  Active Sessions
                 </h3>
-                {form.security.sessions.map((sess) => (
-                  <div
-                    key={sess.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 text-[12.5px]"
-                  >
-                    <div>
-                      <p className="font-semibold text-ink">{sess.device}</p>
-                      <p className="text-[11.5px] text-muted">
-                        {sess.location} · {sess.lastActive}
-                      </p>
+                {form.security.sessions.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-border px-4 py-3 text-[12.5px] text-muted">
+                    No user session tracking configured. API access is authenticated via server-side Bearer token.
+                  </p>
+                ) : (
+                  form.security.sessions.map((sess) => (
+                    <div
+                      key={sess.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3 text-[12.5px]"
+                    >
+                      <div>
+                        <p className="font-semibold text-ink">{sess.device}</p>
+                        <p className="text-[11.5px] text-muted">
+                          {sess.location} · {sess.lastActive}
+                        </p>
+                      </div>
+                      {sess.current ? (
+                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-success">
+                          Current Session
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setForm({
+                              ...form,
+                              security: {
+                                ...form.security,
+                                sessions: form.security.sessions.filter(
+                                  (s) => s.id !== sess.id
+                                ),
+                              },
+                            });
+                            showToast({
+                              title: "Session removed from settings",
+                              description: "Click Save Changes to persist.",
+                              variant: "info",
+                            });
+                          }}
+                          className="rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-semibold text-danger hover:bg-rose-50 cursor-pointer"
+                        >
+                          Revoke
+                        </button>
+                      )}
                     </div>
-                    {sess.current ? (
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-success">
-                        Current Session
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setForm({
-                            ...form,
-                            security: {
-                              ...form.security,
-                              sessions: form.security.sessions.filter(
-                                (s) => s.id !== sess.id
-                              ),
-                            },
-                          });
-                          showToast({
-                            title: "Demo session revoked",
-                            variant: "info",
-                          });
-                        }}
-                        className="rounded-lg border border-border px-2.5 py-1 text-[11.5px] font-semibold text-danger hover:bg-rose-50 cursor-pointer"
-                      >
-                        Revoke
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
 
               <div className="space-y-2.5 pt-2">
                 <h3 className="text-[13.5px] font-bold text-ink">
-                  Recent Login Activity (Demo)
+                  Recent Login Activity
                 </h3>
                 <div className="overflow-hidden rounded-xl border border-border">
                   <table className="w-full border-collapse text-left text-[12.5px]">
@@ -800,19 +827,27 @@ export default function SettingsPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border/80">
-                      {form.security.loginActivity.map((log) => (
-                        <tr key={log.id}>
-                          <td className="px-3.5 py-2.5 font-medium text-ink">
-                            {log.event}
-                          </td>
-                          <td className="px-3.5 py-2.5 font-mono text-[11.5px] text-muted">
-                            {log.ip} · {log.location}
-                          </td>
-                          <td className="px-3.5 py-2.5 text-muted tabular-nums">
-                            {formatDateTime(log.timestamp)}
+                      {form.security.loginActivity.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="px-3.5 py-4 text-center text-muted">
+                            No login events recorded.
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        form.security.loginActivity.map((log) => (
+                          <tr key={log.id}>
+                            <td className="px-3.5 py-2.5 font-medium text-ink">
+                              {log.event}
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono text-[11.5px] text-muted">
+                              {log.ip} · {log.location}
+                            </td>
+                            <td className="px-3.5 py-2.5 text-muted tabular-nums">
+                              {formatDateTime(log.timestamp)}
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>

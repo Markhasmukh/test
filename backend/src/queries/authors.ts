@@ -1,5 +1,6 @@
 import { getPool } from "../db.ts";
 import type { ArticleSummary, AuthorProfile, Page } from "../types.ts";
+import { resolveDbImageUrl } from "./media-url.ts";
 
 type AuthorRow = {
   id: string;
@@ -18,7 +19,7 @@ type AuthorRow = {
 function mapAuthor(row: AuthorRow): AuthorProfile {
   return {
     id: row.id, slug: row.slug, name: row.name, role: row.role,
-    biography: row.biography, avatar: row.avatar, expertise: row.expertise,
+    biography: row.biography, avatar: resolveDbImageUrl(row.avatar), expertise: row.expertise,
     location: row.location, socialLinks: row.social_links,
     seoTitle: row.seo_title, seoDescription: row.seo_description,
   };
@@ -54,8 +55,8 @@ export async function listAuthorArticles(slug: string, limit = 20, offset = 0): 
     excerpt: row.excerpt as string, categorySlug: row.category_slug as string,
     categoryName: row.category_name as string, subtopic: row.subtopic as string,
     authorSlug: row.author_slug as string, authorName: row.author_name as string,
-    authorAvatar: row.author_avatar as string | null,
-    publishedAt: new Date(row.published_at as Date).toISOString(), image: row.image as string | null,
+    authorAvatar: resolveDbImageUrl(row.author_avatar as string | null),
+    publishedAt: new Date(row.published_at as Date).toISOString(), image: resolveDbImageUrl(row.image as string | null),
     imageAlt: row.image_alt as string | null, readingMinutes: row.reading_minutes as number | null,
     isFeaturedHero: row.is_featured_hero as boolean, trendingRank: row.trending_rank as number | null,
   }));

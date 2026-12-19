@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Tag, Trash2, X } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
+import { useToast } from "@/components/admin/Toast";
 import { cn, slugify } from "@/lib/utils";
 import type { ArticleFaq } from "@/types/admin";
 import type { ArticleDraftState } from "./wizardTypes";
@@ -20,6 +21,7 @@ interface Step07Props {
 
 export function Step07TagsInfo({ draft, onUpdate }: Step07Props) {
   const { tags: allTags, createTag } = useAdminStore();
+  const { showToast } = useToast();
   const [customTagInput, setCustomTagInput] = useState("");
   const [tagFilter, setTagFilter] = useState("");
 
@@ -32,7 +34,7 @@ export function Step07TagsInfo({ draft, onUpdate }: Step07Props) {
     });
   }
 
-  function handleAddCustomTag() {
+  async function handleAddCustomTag() {
     const name = customTagInput.trim();
     if (!name) return;
     const slug = slugify(name);
@@ -40,18 +42,28 @@ export function Step07TagsInfo({ draft, onUpdate }: Step07Props) {
     const existing = allTags.find(
       (t) => t.slug === slug || t.name.toLowerCase() === name.toLowerCase()
     );
-    const targetSlug = existing
-      ? existing.slug
-      : createTag({
-          name,
-          slug,
-          description: `Editorial tag for ${name}.`,
-        }).slug;
+    try {
+      const targetSlug = existing
+        ? existing.slug
+        : (
+            await createTag({
+              name,
+              slug,
+              description: `Editorial tag for ${name}.`,
+            })
+          ).slug;
 
-    if (!draft.tags.includes(targetSlug)) {
-      onUpdate({ tags: [...draft.tags, targetSlug] });
+      if (!draft.tags.includes(targetSlug)) {
+        onUpdate({ tags: [...draft.tags, targetSlug] });
+      }
+      setCustomTagInput("");
+    } catch (error) {
+      showToast({
+        title: "Could not create tag",
+        description: error instanceof Error ? error.message : "Request failed.",
+        variant: "error",
+      });
     }
-    setCustomTagInput("");
   }
 
   function updateTakeaway(index: number, value: string) {

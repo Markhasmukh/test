@@ -321,15 +321,25 @@ export default function AuthorsPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          deleteAuthor(deleteTarget.id);
-          showToast({
-            title: "Author removed (Demo)",
-            description: `${deleteTarget.name} removed from directory.`,
-            variant: "info",
-          });
+          const target = deleteTarget;
+          void deleteAuthor(target.id)
+            .then(() => {
+              showToast({
+                title: "Author removed",
+                description: `${target.name} removed from PostgreSQL.`,
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not delete author",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
         }}
         title="Remove author profile?"
-        description="This removes the contributor from the demo author directory. Existing articles keep their local state until reassigned."
+        description="Authors with assigned articles cannot be deleted until their articles are reassigned or removed."
         confirmLabel="Remove Author"
         variant="danger"
         details={

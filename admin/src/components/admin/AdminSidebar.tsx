@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -12,13 +11,10 @@ import {
   Home,
   Images,
   LayoutDashboard,
-  LogOut,
   Mail,
-  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Radio,
-  RotateCcw,
   Settings,
   ShieldCheck,
   Tags,
@@ -27,10 +23,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import { useToast } from "@/components/admin/Toast";
-import { AuthorAvatar } from "@/components/admin/AuthorAvatar";
-import { ConfirmationDialog } from "@/components/admin/ConfirmationDialog";
-import { WorldReachMap } from "@/components/admin/WorldReachMap";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -61,11 +53,7 @@ export function AdminSidebar({
   onCloseMobile,
 }: AdminSidebarProps) {
   const pathname = usePathname();
-  const { articles, authors, liveBlogs, siteSettings, resetDemoState } =
-    useAdminStore();
-  const { showToast } = useToast();
-  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [signOutConfirmOpen, setSignOutConfirmOpen] = useState(false);
+  const { articles, authors, liveBlogs } = useAdminStore();
 
   const liveCount = liveBlogs.filter((b) => b.status === "live").length;
   const draftAndReviewCount = articles.filter(
@@ -128,8 +116,6 @@ export function AdminSidebar({
     }
     return pathname === item.href || pathname.startsWith(`${item.href}/`);
   }
-
-  const extraAuthorsCount = Math.max(0, authors.length - 4);
 
   const sidebarContent = (isMobileDrawer: boolean) => {
     const isRail = !isMobileDrawer && collapsed;
@@ -199,108 +185,6 @@ export function AdminSidebar({
             >
               <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
             </button>
-          </div>
-        )}
-
-        {/* Centered Profile Block with Gold Arc Ring (matches reference top-left) */}
-        {!isRail && (
-          <div className="relative px-4 pt-2 pb-5 text-center border-b border-white/10">
-            <button
-              type="button"
-              onClick={() => setProfileMenuOpen((v) => !v)}
-              aria-label="Profile options"
-              aria-expanded={profileMenuOpen}
-              className="absolute right-3 top-1 rounded-full p-1.5 text-white/60 hover:bg-white/10 hover:text-white cursor-pointer"
-            >
-              <MoreHorizontal className="h-4 w-4" />
-            </button>
-
-            <div className="relative mx-auto h-[68px] w-[68px]">
-              {/* Gold partial progress arc ring */}
-              <svg
-                viewBox="0 0 76 76"
-                className="absolute inset-0 h-full w-full -rotate-90"
-                aria-hidden="true"
-              >
-                <circle
-                  cx="38"
-                  cy="38"
-                  r="35"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.14)"
-                  strokeWidth="2.5"
-                />
-                <circle
-                  cx="38"
-                  cy="38"
-                  r="35"
-                  fill="none"
-                  stroke="#D49E35"
-                  strokeWidth="2.8"
-                  strokeLinecap="round"
-                  strokeDasharray="155 220"
-                />
-              </svg>
-              <div className="absolute inset-[6px] overflow-hidden rounded-full bg-[#314342]">
-                <AuthorAvatar
-                  name={siteSettings.account.name}
-                  avatar={siteSettings.account.avatar}
-                  size="lg"
-                  className="h-full w-full border-0"
-                />
-              </div>
-            </div>
-
-            <p className="mt-2.5 text-[14px] font-bold uppercase tracking-[0.08em] text-white">
-              {siteSettings.account.name}
-            </p>
-            <p className="mt-0.5 truncate text-[11px] font-medium text-[#B8C9C7]">
-              {siteSettings.account.email}
-            </p>
-
-            {profileMenuOpen && (
-              <div className="absolute left-4 right-4 top-[calc(100%-6px)] z-40 rounded-lg border border-white/15 bg-[#2B3D3C] p-1.5 text-left text-white shadow-2xl">
-                <Link
-                  href="/admin/settings"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    if (isMobileDrawer) onCloseMobile();
-                  }}
-                  className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-white/90 hover:bg-white/10"
-                >
-                  <Settings className="h-3.5 w-3.5 text-[#D49E35]" />
-                  Account &amp; Security
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetDemoState();
-                    setProfileMenuOpen(false);
-                    showToast({
-                      title: "Demo workspace reset",
-                      description: "Restored all demo articles, authors, and settings.",
-                      variant: "info",
-                    });
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] font-medium text-white/90 hover:bg-white/10 cursor-pointer"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-[#D49E35]" />
-                  Reset Demo Data
-                </button>
-                <div className="my-1 h-px bg-white/10" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setProfileMenuOpen(false);
-                    setSignOutConfirmOpen(true);
-                  }}
-                  className="flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-[12px] font-semibold text-[#F4A194] hover:bg-white/10 cursor-pointer"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign Out (Demo)
-                </button>
-              </div>
-            )}
           </div>
         )}
 
@@ -388,41 +272,6 @@ export function AdminSidebar({
             </div>
           ))}
         </nav>
-
-        {/* Bottom Active Users + Dotted World Map (Exact match to reference) */}
-        {!isRail && (
-          <div className="border-t border-white/10 px-4 pt-3.5 pb-3 space-y-3">
-            <div>
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-[#D49E35]">
-                Active Authors
-              </p>
-              <Link
-                href="/admin/authors"
-                onClick={isMobileDrawer ? onCloseMobile : undefined}
-                className="mt-2 flex items-center"
-                title="View all newsroom authors"
-              >
-                <div className="flex -space-x-2">
-                  {authors.slice(0, 4).map((au) => (
-                    <AuthorAvatar
-                      key={au.id}
-                      name={au.name}
-                      avatar={au.avatar}
-                      size="sm"
-                      className="ring-2 ring-[#3D5251] border-0"
-                    />
-                  ))}
-                  {extraAuthorsCount > 0 && (
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#D49E35] text-[10.5px] font-extrabold text-white ring-2 ring-[#3D5251]">
-                      +{extraAuthorsCount}
-                    </span>
-                  )}
-                </div>
-              </Link>
-            </div>
-            <WorldReachMap compact className="opacity-95" />
-          </div>
-        )}
       </div>
     );
   };
@@ -463,23 +312,6 @@ export function AdminSidebar({
           </aside>
         </div>
       )}
-
-      <ConfirmationDialog
-        open={signOutConfirmOpen}
-        onClose={() => setSignOutConfirmOpen(false)}
-        onConfirm={() =>
-          showToast({
-            title: "Signed out (Demo Mode)",
-            description:
-              "Authentication is simulated in this frontend preview — keeping your studio session open.",
-            variant: "info",
-          })
-        }
-        title="Sign out of Klientyora Studio?"
-        description="This is a frontend CMS demonstration. Signing out triggers a simulated confirmation without disconnecting your demo session."
-        confirmLabel="Confirm Demo Sign Out"
-        variant="primary"
-      />
     </>
   );
 }

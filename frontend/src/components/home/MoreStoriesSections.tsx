@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Article } from "@/data/articles";
 import { getAllArticles } from "@/data/articles";
 import { getAuthorById } from "@/data/authors";
+import { EmptySection } from "@/components/shared/EmptySection";
 import { CATEGORIES, CATEGORY_MAP } from "@/data/categories";
 import { RuledHeading } from "@/components/shared/RuledHeading";
 import { cardTitle, dottedGridRules, Meta, Thumb } from "@/components/home/sectionParts";
@@ -41,7 +42,14 @@ function pickStoriesYouMayLike(limit: number): Article[] {
 
 export function StoriesYouMayLikeSection({ articles }: { articles?: Article[] } = {}) {
   const stories = articles?.slice(0, 10) ?? pickStoriesYouMayLike(10);
-  if (stories.length === 0) return null;
+  if (stories.length === 0) {
+    return (
+      <section aria-labelledby="stories-you-may-like-heading" className={WRAP}>
+        <RuledHeading id="stories-you-may-like-heading" title="Stories You May Like" />
+        <EmptySection message="No stories yet. Recommendations will appear here." />
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="stories-you-may-like-heading" className={WRAP}>
@@ -147,7 +155,14 @@ function SerifHeadline({
 
 export function MostRecentSection({ articles }: { articles?: Article[] } = {}) {
   const posts = articles ?? getAllArticles();
-  if (posts.length === 0) return null;
+  if (posts.length === 0) {
+    return (
+      <section aria-labelledby="most-recent-heading" className={WRAP}>
+        <RuledHeading id="most-recent-heading" title="Most Recent" />
+        <EmptySection message="No recent articles yet. New stories will appear here." />
+      </section>
+    );
+  }
 
   const [lead, ...rest] = posts;
   const sidebar = rest.slice(0, SIDEBAR_COUNT);

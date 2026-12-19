@@ -1,5 +1,6 @@
 import { getPool } from "../db.ts";
 import type { CategoryRecord, ArticleSummary, Page } from "../types.ts";
+import { resolveDbImageUrl } from "./media-url.ts";
 
 type CategoryRow = {
   id: string;
@@ -31,8 +32,8 @@ function mapCategory(row: CategoryRow): CategoryRecord {
     description: row.description,
     editorialFocus: row.editorial_focus,
     subtopics: row.subtopics,
-    heroImage: row.hero_image,
-    exploreCardImage: row.explore_card_image,
+    heroImage: resolveDbImageUrl(row.hero_image) ?? row.hero_image,
+    exploreCardImage: resolveDbImageUrl(row.explore_card_image) ?? row.explore_card_image,
     metaTitle: row.meta_title,
     metaDescription: row.meta_description,
     ...row.presentation,
@@ -102,8 +103,8 @@ export async function listCategoryArticles(slug: string, options: {
     excerpt: row.excerpt as string, categorySlug: row.category_slug as string,
     categoryName: row.category_name as string, subtopic: row.subtopic as string,
     authorSlug: row.author_slug as string, authorName: row.author_name as string,
-    authorAvatar: row.author_avatar as string | null,
-    publishedAt: new Date(row.published_at as Date).toISOString(), image: row.image as string | null,
+    authorAvatar: resolveDbImageUrl(row.author_avatar as string | null),
+    publishedAt: new Date(row.published_at as Date).toISOString(), image: resolveDbImageUrl(row.image as string | null),
     imageAlt: row.image_alt as string | null, readingMinutes: row.reading_minutes as number | null,
     isFeaturedHero: row.is_featured_hero as boolean, trendingRank: row.trending_rank as number | null,
   }));

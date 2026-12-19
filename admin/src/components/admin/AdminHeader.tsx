@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FileText,
   HelpCircle,
+  LogOut,
   Menu,
   Search,
   Sparkles,
@@ -100,6 +101,18 @@ export function AdminHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }
   const [searchFocused, setSearchFocused] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST", cache: "no-store" });
+    } finally {
+      router.replace("/login");
+      router.refresh();
+    }
+  }
 
   const searchRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -309,8 +322,8 @@ export function AdminHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }
                   <span className="text-[12.5px] font-bold uppercase tracking-wider text-ink">
                     Editorial Activity
                   </span>
-                  <span className="rounded-full bg-[#FBF4E4] px-2 py-0.5 text-[10px] font-bold text-[#B37E18]">
-                    Demo Feed
+                  <span className="rounded-full bg-[#E8F1EE] px-2 py-0.5 text-[10px] font-bold text-[#2D6A4F]">
+                    Live Feed
                   </span>
                 </div>
                 <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto admin-scrollbar">
@@ -357,6 +370,18 @@ export function AdminHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }
             <HelpCircle className="h-4 w-4" aria-hidden="true" />
           </button>
 
+          {/* Sign Out */}
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            disabled={signingOut}
+            aria-label="Sign out"
+            title="Sign out"
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#3D5251] shadow-[0_2px_8px_-4px_rgba(36,51,50,0.18)] hover:bg-[#FBECE9] hover:text-[#C95D4E] cursor-pointer disabled:opacity-60"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+          </button>
+
           {/* View Website Pill */}
           <a
             href={PUBLIC_SITE_URL}
@@ -393,7 +418,7 @@ export function AdminHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }
                     Klientyora Studio Guide
                   </h2>
                   <p className="text-[12px] text-muted">
-                    Frontend Demonstration CMS · Local State
+                    Editorial CMS · Connected to Backend API &amp; PostgreSQL
                   </p>
                 </div>
               </div>
@@ -408,9 +433,10 @@ export function AdminHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }
             </div>
             <div className="mt-4 space-y-3 text-[13px] leading-relaxed text-ink/85">
               <p>
-                <strong>Interactive Demo Persistence:</strong> Changes to articles,
-                authors, categories, tags, homepage curation, live blogs, and
-                settings stay active across navigation in this browser session.
+                <strong>Database Persistence:</strong> Changes to articles,
+                authors, categories, tags, homepage curation, live blogs,
+                subscribers, team members, SEO, and settings are saved to
+                PostgreSQL through the backend admin API.
               </p>
               <p>
                 <strong>Structured Article Schema:</strong> The rich article
@@ -418,9 +444,9 @@ export function AdminHeader({ onOpenMobileNav }: { onOpenMobileNav: () => void }
                 public article renderer.
               </p>
               <p>
-                <strong>Public Site &amp; Database Isolation:</strong> Neither
-                Klientyora&apos;s public website nor PostgreSQL is modified by
-                actions inside this admin demonstration.
+                <strong>Media Pipeline:</strong> Uploaded images are validated,
+                converted to AVIF with thumbnails, stored in private S3, and
+                tracked in PostgreSQL.
               </p>
             </div>
             <div className="mt-5 flex justify-end">

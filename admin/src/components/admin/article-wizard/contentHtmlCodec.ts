@@ -23,17 +23,16 @@ export function isSafeImageSrc(raw: string): boolean {
   const val = raw.trim();
   if (!val) return false;
   if (val.startsWith("/") && !val.startsWith("//")) return true;
-  const compactDataUri = val.replace(/\s+/g, "");
-  if (
-    /^data:image\/(png|jpeg|jpg|gif|webp|avif);base64,[a-z0-9+/=]+$/i.test(
-      compactDataUri
-    )
-  ) {
-    return true;
-  }
+  if (val.startsWith("data:") || val.startsWith("blob:")) return false;
   try {
     const parsed = new URL(val);
-    return parsed.protocol === "https:" || parsed.protocol === "http:";
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      return false;
+    }
+    if (/^(?:[^.]+\.)?s3(?:[.-][a-z0-9-]+)?\.amazonaws\.com$/i.test(parsed.hostname)) {
+      return false;
+    }
+    return true;
   } catch {
     return false;
   }

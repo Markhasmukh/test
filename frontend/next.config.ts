@@ -23,7 +23,10 @@ const nextConfig: NextConfig = {
   // so `next start` keeps working as before.
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
   images: {
-    formats: ["image/avif", "image/webp"],
+    // Uploaded assets are already converted to verified AVIF on the backend and
+    // served through the configured CDN domain, so Next.js image re-encoding is
+    // disabled to avoid duplicate image processing.
+    unoptimized: true,
   },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];

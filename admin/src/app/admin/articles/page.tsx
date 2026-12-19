@@ -65,6 +65,7 @@ export default function ArticlesListPage() {
   const [importCategory, setImportCategory] =
     useState<CategorySlug>("artificial-intelligence");
   const [importFormat, setImportFormat] = useState<"json" | "markdown">("json");
+  const [importing, setImporting] = useState(false);
 
   const counts = useMemo(
     () => ({
@@ -89,8 +90,8 @@ export default function ArticlesListPage() {
       if (dateFilter === "nov2026" && !art.publishedAt.startsWith("2026-11"))
         return false;
       if (dateFilter === "last7") {
-        const ts = new Date(`${art.publishedAt}T12:00:00Z`).getTime();
-        const cutoff = new Date("2026-12-10T00:00:00Z").getTime();
+        const ts = art.publishedAt ? new Date(`${art.publishedAt}T12:00:00Z`).getTime() : 0;
+        const cutoff = Date.now() - 7 * 86_400_000;
         if (ts < cutoff) return false;
       }
       if (search.trim()) {
@@ -122,58 +123,76 @@ export default function ArticlesListPage() {
     setPage(1);
   }
 
-  function handleImportSubmit(e: React.FormEvent) {
+  async function handleImportSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (importing) return;
+    if (!authors[0]) {
+      showToast({
+        title: "Create an author first",
+        description: "Articles require an existing author in PostgreSQL.",
+        variant: "error",
+      });
+      return;
+    }
     const title =
       importTitle.trim() || "Imported Technical Briefing: Edge Inference Benchmarks";
     const slug = slugify(title);
-    const created = createArticle({
-      slug,
-      title,
-      subtitle:
-        "Imported via structured editorial import utility — ready for editorial review and image pairing.",
-      excerpt:
-        "Structured briefing imported into the Klientyora Studio draft workspace.",
-      categorySlug: importCategory,
-      subtopic: categories.find((c) => c.slug === importCategory)?.subtopics[0] ?? "Overview",
-      authorId: authors[0]?.id ?? "mark",
-      tags: ["ai-agents"],
-      status: "draft",
-      publishedAt: "2026-12-18",
-      publishTime: "09:00",
-      timezone: "UTC",
-      readingMinutes: 5,
-      featured: false,
-      featuredImage: "/images/articles/hero-ai-agents.jpg",
-      featuredImageAlt: title,
-      featuredImageCaption: "Imported draft illustration.",
-      keyTakeaways: [
-        "Imported content normalized to Klientyora schemaVersion 1.",
-      ],
-      blocks: [
-        { id: "imp-1", type: "h2", text: "Executive Summary" },
-        {
-          id: "imp-2",
-          type: "paragraph",
-          text: `Imported from ${importFormat.toUpperCase()} bundle into Klientyora Studio draft queue.`,
+    setImporting(true);
+    try {
+      const created = await createArticle({
+        slug,
+        title,
+        subtitle:
+          "Imported via structured editorial import utility — ready for editorial review and image pairing.",
+        excerpt:
+          "Structured briefing imported into the Klientyora Studio draft workspace.",
+        categorySlug: importCategory,
+        subtopic: categories.find((c) => c.slug === importCategory)?.subtopics[0] ?? "Overview",
+        authorId: authors[0].id,
+        tags: [],
+        status: "draft",
+        publishedAt: new Date().toISOString().slice(0, 10),
+        publishTime: "09:00",
+        timezone: "UTC",
+        readingMinutes: 5,
+        featured: false,
+        featuredImage: "",
+        featuredImageAlt: title,
+        featuredImageCaption: "",
+        keyTakeaways: [],
+        blocks: [
+          { id: "imp-1", type: "h2", text: "Executive Summary" },
+          {
+            id: "imp-2",
+            type: "paragraph",
+            text: `Imported from ${importFormat.toUpperCase()} bundle into Klientyora Studio draft queue.`,
+          },
+        ],
+        faqs: [],
+        sources: [],
+        seo: {
+          seoTitle: `${title} | Klientyora`,
+          metaDescription: "",
+          canonicalUrl: `https://klientyora.com/articles/${slug}`,
+          ogImage: "",
+          noIndex: false,
         },
-      ],
-      faqs: [],
-      sources: [],
-      seo: {
-        seoTitle: `${title} | Klientyora`,
-        metaDescription: "Imported technical briefing draft.",
-        canonicalUrl: `https://klientyora.com/articles/${slug}`,
-        ogImage: "/images/articles/hero-ai-agents.jpg",
-        noIndex: false,
-      },
-    });
-    setImportOpen(false);
-    setImportTitle("");
-    showToast({
-      title: "Draft imported (Demo)",
-      description: `Added '${created.title}' to Drafts.`,
-    });
+      });
+      setImportOpen(false);
+      setImportTitle("");
+      showToast({
+        title: "Draft created",
+        description: `Saved '${created.title}' to PostgreSQL Drafts.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Import failed",
+        description: error instanceof Error ? error.message : "Could not create draft.",
+        variant: "error",
+      });
+    } finally {
+      setImporting(false);
+    }
   }
 
   const columns: DataTableColumn<AdminArticle>[] = [
@@ -331,13 +350,20 @@ export default function ArticlesListPage() {
                   type="button"
                   onClick={() => {
                     setOpenMenuId(null);
-                    const copy = duplicateArticle(art.id);
-                    if (copy) {
-                      showToast({
-                        title: "Article duplicated",
-                        description: `Created draft '${copy.title}'.`,
+                    void duplicateArticle(art.id)
+                      .then((copy) => {
+                        showToast({
+                          title: "Article duplicated",
+                          description: `Created draft '${copy.title}'.`,
+                        });
+                      })
+                      .catch((error) => {
+                        showToast({
+                          title: "Could not duplicate article",
+                          description: error instanceof Error ? error.message : "Request failed.",
+                          variant: "error",
+                        });
                       });
-                    }
                   }}
                   className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[12px] font-medium text-ink hover:bg-slate-100 cursor-pointer"
                 >
@@ -562,15 +588,25 @@ export default function ArticlesListPage() {
         onClose={() => setArchiveTarget(null)}
         onConfirm={() => {
           if (!archiveTarget) return;
-          const next = archiveTarget.status === "archived" ? "draft" : "archived";
-          updateArticleStatus(archiveTarget.id, next);
-          showToast({
-            title:
-              next === "archived"
-                ? "Article archived"
-                : "Article restored to Drafts",
-            description: archiveTarget.title,
-          });
+          const target = archiveTarget;
+          const next = target.status === "archived" ? "draft" : "archived";
+          void updateArticleStatus(target.id, next)
+            .then(() => {
+              showToast({
+                title:
+                  next === "archived"
+                    ? "Article archived"
+                    : "Article restored to Drafts",
+                description: target.title,
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not update status",
+                description: error instanceof Error ? error.message : "Request failed.",
+                variant: "error",
+              });
+            });
         }}
         title={
           archiveTarget?.status === "archived"
@@ -594,15 +630,25 @@ export default function ArticlesListPage() {
         onClose={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (!deleteTarget) return;
-          deleteArticle(deleteTarget.id);
-          showToast({
-            title: "Article deleted",
-            description: `'${deleteTarget.title}' removed from demo CMS.`,
-            variant: "info",
-          });
+          const target = deleteTarget;
+          void deleteArticle(target.id)
+            .then(() => {
+              showToast({
+                title: "Article deleted",
+                description: `'${target.title}' removed from PostgreSQL.`,
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not delete article",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
         }}
         title="Delete article?"
-        description="This removes the article from your current demo CMS session and updates homepage slots accordingly."
+        description="This permanently deletes the article from PostgreSQL and removes it from homepage curation slots."
         confirmLabel="Delete Article"
         variant="danger"
         details={
@@ -631,10 +677,10 @@ export default function ArticlesListPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-[16px] font-bold text-[#243332]">
-                  Import Article Bundle (Demo)
+                  Import Article Bundle
                 </h2>
                 <p className="mt-0.5 text-[12px] text-[#6C7E7C]">
-                  Simulate importing a structured JSON or Markdown story into Drafts.
+                  Create a structured draft record directly in PostgreSQL.
                 </p>
               </div>
               <button
@@ -715,9 +761,10 @@ export default function ArticlesListPage() {
                 </button>
                 <button
                   type="submit"
-                  className="h-9 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
+                  disabled={importing}
+                  className="h-9 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
                 >
-                  Import as Draft
+                  {importing ? "Creating..." : "Import as Draft"}
                 </button>
               </div>
             </form>

@@ -424,13 +424,16 @@ export interface AdminTag {
   description: string;
 }
 
-export type MediaFormat = "PNG" | "JPG" | "WEBP" | "SVG";
+export type MediaFormat = "AVIF" | "PNG" | "JPG" | "WEBP" | "GIF" | "SVG";
 export type MediaFolder = "articles" | "authors" | "categories" | "brand" | "uploads";
+export type MediaEncodingMode = "visually_lossless" | "lossless" | "passthrough";
+export type MediaEncodingPreference = "auto" | "visually_lossless" | "lossless";
 
 export interface AdminMediaItem {
   id: string;
   filename: string;
   url: string;
+  thumbnailUrl?: string;
   alt: string;
   caption: string;
   width: number;
@@ -438,6 +441,12 @@ export interface AdminMediaItem {
   sizeBytes: number;
   sizeLabel: string;
   format: MediaFormat;
+  originalFormat?: string;
+  originalSizeBytes?: number;
+  encodingMode?: MediaEncodingMode | null;
+  cdnUrl?: string | null;
+  cdnConfigured?: boolean;
+  storageSource?: "s3" | "catalog";
   folder: MediaFolder;
   uploadedAt: string;
   uploadedBy: string;

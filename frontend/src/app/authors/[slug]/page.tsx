@@ -7,6 +7,7 @@ import { Breadcrumbs } from "@/components/shared/Breadcrumbs";
 import { contentSource } from "@/lib/content-source";
 import { backendGetOptional } from "@/lib/backend-api";
 import { toArticlePreview } from "@/lib/backend-content";
+import { resolveCdnImageUrl } from "@/lib/media-url";
 import type { ArticleSummary, BackendAuthor } from "@/lib/backend-api-types";
 import { buildMetadata } from "@/lib/seo";
 
@@ -40,12 +41,14 @@ export default async function AuthorProfilePage({ params }: AuthorPageProps) {
   if (!author) notFound();
   const articles = (result?.articles ?? []).map(toArticlePreview);
 
+  const authorAvatarUrl = resolveCdnImageUrl(author.avatar);
+
   return (
     <section className="mx-auto max-w-[1280px] px-4 pb-14 pt-7 sm:px-6 lg:px-8">
       <Breadcrumbs items={[{ label: "Home", href: "/" }, { label: "Authors" }, { label: author.name }]} />
       <header className="mt-5 flex flex-col gap-5 border-b-2 border-ink pb-7 sm:flex-row sm:items-center">
         <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-ink bg-slate-100 text-3xl font-bold text-slate-500">
-          {author.avatar ? <Image src={author.avatar} alt={author.name} fill sizes="96px" className="object-cover" priority /> : author.name.slice(0, 1).toUpperCase()}
+          {authorAvatarUrl ? <Image src={authorAvatarUrl} alt={author.name} fill sizes="96px" className="object-cover" priority /> : author.name.slice(0, 1).toUpperCase()}
         </div>
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-crimson">Klientyora Author</p>

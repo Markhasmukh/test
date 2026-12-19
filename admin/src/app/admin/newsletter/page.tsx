@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Download,
   Mail,
   Plus,
+  Trash2,
   TrendingUp,
   UserCheck,
   UserMinus,
@@ -12,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import { NEWSLETTER_GROWTH } from "@/data/admin/analytics";
+import { adminApi } from "@/lib/admin-api";
 import { useToast } from "@/components/admin/Toast";
 import { PageHeader } from "@/components/admin/PageHeader";
 import { StatCard } from "@/components/admin/StatCard";
@@ -21,18 +22,20 @@ import { StatusBadge } from "@/components/admin/StatusBadge";
 import { SearchInput } from "@/components/admin/SearchInput";
 import { FilterDropdown } from "@/components/admin/FilterDropdown";
 import { FormField } from "@/components/admin/FormField";
+import { ConfirmationDialog } from "@/components/admin/ConfirmationDialog";
 import { cn, formatDateTime, formatNumber } from "@/lib/utils";
 import type { NewsletterSubscriber } from "@/types/admin";
 
-const SOURCE_LABELS: Record<NewsletterSubscriber["source"], string> = {
+const SOURCE_LABELS: Record<string, string> = {
   newsletter_banner: "Homepage Banner",
   article_sidebar: "Article Sidebar",
   newsletter_page: "Newsletter Page",
   footer: "Footer Form",
+  website: "Website",
 };
 
 export default function NewsletterPage() {
-  const { subscribers, addSubscriber, toggleSubscriberStatus } =
+  const { subscribers, addSubscriber, toggleSubscriberStatus, deleteSubscriber } =
     useAdminStore();
   const { showToast } = useToast();
 
@@ -40,22 +43,37 @@ export default function NewsletterPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [sourceFilter, setSourceFilter] = useState("all");
   const [addOpen, setAddOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newSource, setNewSource] =
     useState<NewsletterSubscriber["source"]>("newsletter_banner");
+  const [deleteTarget, setDeleteTarget] = useState<NewsletterSubscriber | null>(null);
+  const [growthSeries, setGrowthSeries] = useState<
+    Array<{ month: string; newSubscribers: number; total: number }>
+  >([]);
 
-  const activeSampleCount = subscribers.filter(
-    (s) => s.status === "active"
-  ).length;
-  const unsubSampleCount = subscribers.filter(
-    (s) => s.status === "unsubscribed"
-  ).length;
+  useEffect(() => {
+    let active = true;
+    adminApi
+      .getAnalytics({ range: "30d" })
+      .then((res) => {
+        if (active) setGrowthSeries(res.newsletterGrowth);
+      })
+      .catch(() => {
+        // Leave chart empty if analytics call fails.
+      });
+    return () => {
+      active = false;
+    };
+  }, [subscribers.length]);
 
-  // Consistent demo base + live sample additions
-  const totalDisplayed = 4872 + subscribers.length;
-  const activeDisplayed = 4610 + activeSampleCount;
-  const unsubDisplayed = 262 + unsubSampleCount;
+  const totalCount = subscribers.length;
+  const activeCount = subscribers.filter((s) => s.status === "active").length;
+  const unsubCount = subscribers.filter((s) => s.status === "unsubscribed").length;
+  const activePct = totalCount > 0 ? Math.round((activeCount / totalCount) * 100) : 0;
+  const unsubPct = totalCount > 0 ? Math.round((unsubCount / totalCount) * 100) : 0;
+  const latestMonth = growthSeries[growthSeries.length - 1];
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -74,39 +92,54 @@ export default function NewsletterPage() {
     const rows = filtered
       .map(
         (s) =>
-          `"${s.email}","${s.name.replace(/"/g, '""')}","${s.source}","${s.status}","${s.subscribedAt}"`
+          `"${s.email.replace(/"/g, '""')}","${s.name.replace(/"/g, '""')}","${s.source}","${s.status}","${s.subscribedAt}"`
       )
       .join("\n");
     const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "klientyora-newsletter-demo-subscribers.csv";
+    link.download = "klientyora-newsletter-subscribers.csv";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
     showToast({
-      title: "Demo CSV exported",
+      title: "CSV exported",
       description: `Downloaded ${filtered.length} subscriber records.`,
     });
   }
 
-  function handleAddSubscriber(e: React.FormEvent) {
+  async function handleAddSubscriber(e: React.FormEvent) {
     e.preventDefault();
-    if (!newEmail.includes("@")) return;
-    addSubscriber({ email: newEmail, name: newName, source: newSource });
-    setAddOpen(false);
-    setNewName("");
-    setNewEmail("");
-    showToast({
-      title: "Subscriber added (Demo)",
-      description: `${newEmail} added to local subscriber table.`,
-    });
+    if (!newEmail.includes("@") || saving) return;
+    setSaving(true);
+    try {
+      const created = await addSubscriber({
+        email: newEmail.trim(),
+        name: newName.trim(),
+        source: newSource,
+      });
+      setAddOpen(false);
+      setNewName("");
+      setNewEmail("");
+      showToast({
+        title: "Subscriber added",
+        description: `${created.email} saved to PostgreSQL.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not add subscriber",
+        description: error instanceof Error ? error.message : "Request failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
-  const maxGrowth = Math.max(...NEWSLETTER_GROWTH.map((g) => g.total));
+  const maxGrowth = Math.max(1, ...growthSeries.map((g) => g.total));
 
   return (
     <div className="space-y-6">
@@ -114,10 +147,10 @@ export default function NewsletterPage() {
         eyebrow="Reader Distribution"
         eyebrowColor="#D49E35"
         title="Newsletter Subscribers"
-        description="Monitor audience growth, acquisition touchpoints, and subscriber status (frontend demonstration data)."
+        description="Monitor subscriber records, acquisition touchpoints, and status stored in PostgreSQL."
         statsStrip={[
-          { label: "Total Readers", value: formatNumber(totalDisplayed), dotColor: "#3D5251" },
-          { label: "Active", value: formatNumber(activeDisplayed), dotColor: "#D49E35" },
+          { label: "Total Readers", value: formatNumber(totalCount), dotColor: "#3D5251" },
+          { label: "Active", value: formatNumber(activeCount), dotColor: "#D49E35" },
         ]}
         actions={
           <>
@@ -127,7 +160,7 @@ export default function NewsletterPage() {
               className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#E3ECEB] px-4 text-[12px] font-bold text-[#3D5251] hover:bg-[#D5E3E1] cursor-pointer"
             >
               <Plus className="h-4 w-4 text-[#D49E35]" />
-              Add Demo Subscriber
+              Add Subscriber
             </button>
             <button
               type="button"
@@ -145,43 +178,43 @@ export default function NewsletterPage() {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Total Subscribers"
-          value={formatNumber(totalDisplayed)}
-          delta="+13.4% MoM"
+          value={formatNumber(totalCount)}
+          delta={latestMonth ? `+${latestMonth.newSubscribers} this mo` : "Live DB"}
           deltaTone="positive"
-          context="Demo baseline"
+          context="PostgreSQL total"
           icon={Users}
           tone="navy"
-          sparkline={NEWSLETTER_GROWTH.map((g) => g.total)}
+          sparkline={growthSeries.length ? growthSeries.map((g) => g.total) : [0, 0]}
         />
         <StatCard
           label="Active Subscribers"
-          value={formatNumber(activeDisplayed)}
-          delta={`${Math.round((activeDisplayed / totalDisplayed) * 100)}%`}
+          value={formatNumber(activeCount)}
+          delta={`${activePct}%`}
           deltaTone="positive"
           context="Confirmed active"
           icon={UserCheck}
           tone="emerald"
-          progressPct={94}
+          progressPct={activePct}
         />
         <StatCard
           label="Unsubscribed"
-          value={formatNumber(unsubDisplayed)}
-          delta="5.3% historical"
+          value={formatNumber(unsubCount)}
+          delta={`${unsubPct}%`}
           deltaTone="neutral"
           context="Opted out"
           icon={UserMinus}
           tone="coral"
-          progressPct={6}
+          progressPct={unsubPct}
         />
         <StatCard
-          label="Net Additions (Dec)"
-          value="+580"
-          delta="+5.5% vs Nov"
-          deltaTone="positive"
-          context="Demo forecast"
+          label={latestMonth ? `New (${latestMonth.month})` : "New This Month"}
+          value={`+${latestMonth?.newSubscribers ?? 0}`}
+          delta="6-mo trend"
+          deltaTone="neutral"
+          context="Database sign-ups"
           icon={TrendingUp}
           tone="cobalt"
-          sparkline={NEWSLETTER_GROWTH.map((g) => g.added)}
+          sparkline={growthSeries.length ? growthSeries.map((g) => g.newSubscribers) : [0, 0]}
         />
       </div>
 
@@ -189,47 +222,55 @@ export default function NewsletterPage() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <ChartCard
           title="Subscriber Growth Trajectory"
-          subtitle="Monthly cumulative newsletter readership (demo dataset)"
-          badge="Demo Data"
+          subtitle="Monthly cumulative newsletter readership from PostgreSQL"
+          badge="Live DB"
           accentColor="#D49E35"
           className="lg:col-span-7"
         >
-          <div className="flex h-52 items-end gap-4 border-b border-dashed border-[#CEDCDA] pt-6 pb-1">
-            {NEWSLETTER_GROWTH.map((pt, i) => {
-              const pct = Math.max(14, Math.round((pt.total / maxGrowth) * 100));
-              const isLast = i === NEWSLETTER_GROWTH.length - 1;
-              return (
-                <div
-                  key={pt.month}
-                  className="group flex flex-1 flex-col items-center justify-end h-full"
-                >
-                  <span className="mb-1 text-[11px] font-bold text-[#243332] tabular-nums">
-                    {formatNumber(pt.total)}
-                  </span>
-                  <div className="flex w-full max-w-[44px] flex-1 items-end">
+          {growthSeries.length === 0 ? (
+            <div className="flex h-52 items-center justify-center text-[13px] text-[#6C7E7C]">
+              No newsletter growth history yet.
+            </div>
+          ) : (
+            <>
+              <div className="flex h-52 items-end gap-4 border-b border-dashed border-[#CEDCDA] pt-6 pb-1">
+                {growthSeries.map((pt, i) => {
+                  const pct = pt.total > 0 ? Math.max(10, Math.round((pt.total / maxGrowth) * 100)) : 4;
+                  const isLast = i === growthSeries.length - 1;
+                  return (
                     <div
-                      className={cn(
-                        "w-full rounded-t-full transition-all group-hover:opacity-90",
-                        isLast ? "bg-[#D49E35]" : "bg-[#3D5251]"
-                      )}
-                      style={{ height: `${pct}%` }}
-                      title={`${pt.month}: ${pt.total} total (+${pt.added})`}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex items-center gap-4">
-            {NEWSLETTER_GROWTH.map((pt) => (
-              <div key={pt.month} className="flex-1 text-center">
-                <p className="text-[11.5px] font-bold text-[#243332]">{pt.month}</p>
-                <p className="text-[10.5px] text-[#BA8726] font-bold">
-                  +{pt.added}
-                </p>
+                      key={pt.month}
+                      className="group flex flex-1 flex-col items-center justify-end h-full"
+                    >
+                      <span className="mb-1 text-[11px] font-bold text-[#243332] tabular-nums">
+                        {formatNumber(pt.total)}
+                      </span>
+                      <div className="flex w-full max-w-[44px] flex-1 items-end">
+                        <div
+                          className={cn(
+                            "w-full rounded-t-full transition-all group-hover:opacity-90",
+                            isLast ? "bg-[#D49E35]" : "bg-[#3D5251]"
+                          )}
+                          style={{ height: `${pct}%` }}
+                          title={`${pt.month}: ${pt.total} total (+${pt.newSubscribers})`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-            ))}
-          </div>
+              <div className="mt-2 flex items-center gap-4">
+                {growthSeries.map((pt) => (
+                  <div key={pt.month} className="flex-1 text-center">
+                    <p className="text-[11px] font-bold text-[#243332]">{pt.month}</p>
+                    <p className="text-[10.5px] text-[#BA8726] font-bold">
+                      +{pt.newSubscribers}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </ChartCard>
 
         <section className="lg:col-span-5 rounded-[20px] bg-white p-5 sm:p-6 shadow-[0_8px_26px_-10px_rgba(36,51,50,0.12)]">
@@ -237,35 +278,41 @@ export default function NewsletterPage() {
             Recent Sign-Ups
           </h2>
           <p className="text-[12px] text-[#6C7E7C]">
-            Latest reader additions across site touchpoints
+            Latest reader additions in the database
           </p>
-          <ul className="mt-4 divide-y divide-dashed divide-[#CEDCDA]">
-            {subscribers.slice(0, 5).map((sub) => (
-              <li
-                key={sub.id}
-                className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E3ECEB] text-[#3D5251]">
-                    <Mail className="h-4 w-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-bold text-[#243332]">
-                      {sub.email}
-                    </p>
-                    <p className="text-[11px] text-[#6C7E7C]">
-                      {SOURCE_LABELS[sub.source]} · {formatDateTime(sub.subscribedAt)}
-                    </p>
+          {subscribers.length === 0 ? (
+            <p className="mt-8 text-center text-[13px] text-[#6C7E7C]">
+              No subscribers recorded yet.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y divide-dashed divide-[#CEDCDA]">
+              {subscribers.slice(0, 5).map((sub) => (
+                <li
+                  key={sub.id}
+                  className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-1"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E3ECEB] text-[#3D5251]">
+                      <Mail className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold text-[#243332]">
+                        {sub.email}
+                      </p>
+                      <p className="text-[11px] text-[#6C7E7C]">
+                        {SOURCE_LABELS[sub.source] ?? sub.source} · {formatDateTime(sub.subscribedAt)}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <StatusBadge
-                  status={
-                    sub.status === "active" ? "active_sub" : "unsubscribed"
-                  }
-                />
-              </li>
-            ))}
-          </ul>
+                  <StatusBadge
+                    status={
+                      sub.status === "active" ? "active_sub" : "unsubscribed"
+                    }
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       </div>
 
@@ -301,7 +348,7 @@ export default function NewsletterPage() {
             ]}
           />
           <span className="ml-auto rounded-full bg-[#E3ECEB] px-3 py-1 text-[12px] font-bold text-[#3D5251] tabular-nums">
-            {filtered.length} sample records
+            {filtered.length} records
           </span>
         </div>
 
@@ -318,43 +365,72 @@ export default function NewsletterPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-dashed divide-[#CEDCDA]">
-              {filtered.map((sub) => (
-                <tr key={sub.id} className="hover:bg-[#F5F9F8]">
-                  <td className="px-5 py-3.5 font-mono text-[12.5px] font-semibold text-[#243332]">
-                    {sub.email}
-                  </td>
-                  <td className="px-5 py-3.5 text-[13px] font-medium text-[#243332]">{sub.name}</td>
-                  <td className="px-5 py-3.5 text-[12px] text-[#6C7E7C]">
-                    {SOURCE_LABELS[sub.source]}
-                  </td>
-                  <td className="px-5 py-3.5 text-[12px] text-[#6C7E7C] tabular-nums">
-                    {formatDateTime(sub.subscribedAt)}
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge
-                      status={
-                        sub.status === "active" ? "active_sub" : "unsubscribed"
-                      }
-                    />
-                  </td>
-                  <td className="px-5 py-3.5 text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        toggleSubscriberStatus(sub.id);
-                        showToast({
-                          title: "Subscriber status updated (Demo)",
-                          description: `${sub.email} toggled.`,
-                          variant: "info",
-                        });
-                      }}
-                      className="rounded-full bg-[#E3ECEB] px-3.5 py-1 text-[11.5px] font-bold text-[#3D5251] hover:bg-[#D49E35] hover:text-white transition-colors cursor-pointer"
-                    >
-                      {sub.status === "active" ? "Unsubscribe" : "Reactivate"}
-                    </button>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-[13px] text-[#6C7E7C]">
+                    No subscribers match your filters.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filtered.map((sub) => (
+                  <tr key={sub.id} className="hover:bg-[#F5F9F8]">
+                    <td className="px-5 py-3.5 font-mono text-[12.5px] font-semibold text-[#243332]">
+                      {sub.email}
+                    </td>
+                    <td className="px-5 py-3.5 text-[13px] font-medium text-[#243332]">
+                      {sub.name || "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-[12px] text-[#6C7E7C]">
+                      {SOURCE_LABELS[sub.source] ?? sub.source}
+                    </td>
+                    <td className="px-5 py-3.5 text-[12px] text-[#6C7E7C] tabular-nums">
+                      {formatDateTime(sub.subscribedAt)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge
+                        status={
+                          sub.status === "active" ? "active_sub" : "unsubscribed"
+                        }
+                      />
+                    </td>
+                    <td className="px-5 py-3.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void toggleSubscriberStatus(sub.id)
+                              .then((updated) => {
+                                showToast({
+                                  title: "Subscriber status updated",
+                                  description: `${updated.email} is now ${updated.status}.`,
+                                  variant: "info",
+                                });
+                              })
+                              .catch((error) => {
+                                showToast({
+                                  title: "Could not update subscriber",
+                                  description: error instanceof Error ? error.message : "Request failed.",
+                                  variant: "error",
+                                });
+                              });
+                          }}
+                          className="rounded-full bg-[#E3ECEB] px-3.5 py-1 text-[11.5px] font-bold text-[#3D5251] hover:bg-[#D49E35] hover:text-white transition-colors cursor-pointer"
+                        >
+                          {sub.status === "active" ? "Unsubscribe" : "Reactivate"}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${sub.email}`}
+                          onClick={() => setDeleteTarget(sub)}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#E3ECEB] text-[#566A68] hover:bg-[#FBECE9] hover:text-[#C95D4E] cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -366,7 +442,7 @@ export default function NewsletterPage() {
           onClick={() => setAddOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Add Demo Subscriber"
+          aria-label="Add Subscriber"
         >
           <div
             className="w-full max-w-md rounded-[22px] bg-white p-6 shadow-2xl"
@@ -374,7 +450,7 @@ export default function NewsletterPage() {
           >
             <div className="flex items-center justify-between border-b border-dashed border-[#CEDCDA] pb-3">
               <h2 className="text-[16px] font-bold text-[#243332]">
-                Add Subscriber (Demo)
+                Add Subscriber
               </h2>
               <button
                 type="button"
@@ -431,15 +507,44 @@ export default function NewsletterPage() {
                 </button>
                 <button
                   type="submit"
-                  className="h-9 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
+                  disabled={saving}
+                  className="h-9 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
                 >
-                  Add Subscriber
+                  {saving ? "Saving..." : "Add Subscriber"}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      <ConfirmationDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          if (!deleteTarget) return;
+          const target = deleteTarget;
+          void deleteSubscriber(target.id)
+            .then(() => {
+              showToast({
+                title: "Subscriber deleted",
+                description: `Removed ${target.email} from PostgreSQL.`,
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not delete subscriber",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
+        }}
+        title="Delete subscriber?"
+        description="Permanently removes this subscriber record from PostgreSQL."
+        confirmLabel="Delete Subscriber"
+        variant="danger"
+      />
     </div>
   );
 }

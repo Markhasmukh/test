@@ -1,6 +1,7 @@
 import type { Article } from "@/data/articles";
 import type { CategorySlug } from "@/data/categories";
 import type { ArticleDetail, ArticleSummary } from "./backend-api-types";
+import { resolveCdnImageUrl } from "./media-url";
 
 function displayDate(iso: string): string {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(iso));
@@ -15,9 +16,9 @@ export function toArticlePreview(item: ArticleSummary): Article {
     slug: item.slug, title: item.title, subtitle: item.subtitle, excerpt: item.excerpt,
     categorySlug: item.categorySlug as CategorySlug, subtopic: item.subtopic,
     authorId: item.authorSlug, authorName: item.authorName,
-    authorAvatar: item.authorAvatar ?? undefined, publishedAt: item.publishedAt,
+    authorAvatar: resolveCdnImageUrl(item.authorAvatar) || undefined, publishedAt: item.publishedAt,
     displayDate: displayDate(item.publishedAt), readingTime: readingTime(item.readingMinutes),
-    readingMinutes: item.readingMinutes ?? 0, image: item.image ?? "", imageAlt: item.imageAlt ?? "",
+    readingMinutes: item.readingMinutes ?? 0, image: resolveCdnImageUrl(item.image), imageAlt: item.imageAlt ?? "",
     featuredInHero: item.isFeaturedHero, trendingRank: item.trendingRank as 1 | 2 | 3 | undefined,
     featuredInLatest: false, keyTakeaways: [], sections: [], sources: [], tags: [],
   };

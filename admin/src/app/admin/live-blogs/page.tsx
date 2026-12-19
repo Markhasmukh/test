@@ -35,6 +35,7 @@ export default function LiveBlogsPage() {
     categories,
     createLiveBlog,
     updateLiveBlog,
+    deleteLiveBlog,
     addLiveUpdate,
     editLiveUpdate,
     deleteLiveUpdate,
@@ -44,6 +45,7 @@ export default function LiveBlogsPage() {
 
   const [selectedId, setSelectedId] = useState<string>(liveBlogs[0]?.id ?? "");
   const activeBlog = liveBlogs.find((b) => b.id === selectedId) ?? liveBlogs[0];
+  const [deleteBlogTarget, setDeleteBlogTarget] = useState<AdminLiveBlog | null>(null);
 
   // Create live blog modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -73,50 +75,73 @@ export default function LiveBlogsPage() {
   const [deleteUpdateTarget, setDeleteUpdateTarget] =
     useState<AdminLiveUpdate | null>(null);
 
-  function handleCreateBlog(e: React.FormEvent) {
+  async function handleCreateBlog(e: React.FormEvent) {
     e.preventDefault();
     if (!newTitle.trim()) return;
-    const created = createLiveBlog({
-      slug: slugify(newSlug || newTitle),
-      title: newTitle.trim(),
-      summary:
-        newSummary.trim() ||
-        "Running fictional editorial coverage desk in Klientyora Studio.",
-      categorySlug: newCategory,
-      coverImage: newCover,
-      coverImageAlt: newTitle.trim(),
-      status: newStatus,
-      startedAt: new Date().toISOString(),
-    });
-    setSelectedId(created.id);
-    setCreateOpen(false);
-    setNewTitle("");
-    setNewSlug("");
-    setNewSummary("");
-    showToast({
-      title: "Live blog created",
-      description: `'${created.title}' added to Live Coverage.`,
-    });
+    if (!newCover.trim()) {
+      showToast({
+        title: "Cover image required",
+        description: "Select or enter a cover image URL.",
+        variant: "error",
+      });
+      return;
+    }
+    try {
+      const created = await createLiveBlog({
+        slug: slugify(newSlug || newTitle),
+        title: newTitle.trim(),
+        summary:
+          newSummary.trim() || "Running editorial coverage desk in Klientyora Studio.",
+        categorySlug: newCategory,
+        coverImage: newCover.trim(),
+        coverImageAlt: newTitle.trim(),
+        status: newStatus,
+        startedAt: new Date().toISOString(),
+      });
+      setSelectedId(created.id);
+      setCreateOpen(false);
+      setNewTitle("");
+      setNewSlug("");
+      setNewSummary("");
+      showToast({
+        title: "Live blog created",
+        description: `'${created.title}' saved to PostgreSQL.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not create live blog",
+        description: error instanceof Error ? error.message : "Request failed.",
+        variant: "error",
+      });
+    }
   }
 
-  function handlePostUpdate(e: React.FormEvent) {
+  async function handlePostUpdate(e: React.FormEvent) {
     e.preventDefault();
     if (!activeBlog || !updateTitle.trim() || !updateBody.trim()) return;
-    addLiveUpdate(activeBlog.id, {
-      title: updateTitle.trim(),
-      body: updateBody.trim(),
-      timestamp: updateTimestamp
-        ? new Date(updateTimestamp).toISOString()
-        : new Date().toISOString(),
-      relatedArticleId: updateRelatedId || undefined,
-    });
-    setUpdateTitle("");
-    setUpdateBody("");
-    setUpdateRelatedId("");
-    showToast({
-      title: "Live update posted (Demo)",
-      description: `Added timeline update to '${activeBlog.title}'.`,
-    });
+    try {
+      await addLiveUpdate(activeBlog.id, {
+        title: updateTitle.trim(),
+        body: updateBody.trim(),
+        timestamp: updateTimestamp
+          ? new Date(updateTimestamp).toISOString()
+          : new Date().toISOString(),
+        relatedArticleId: updateRelatedId || undefined,
+      });
+      setUpdateTitle("");
+      setUpdateBody("");
+      setUpdateRelatedId("");
+      showToast({
+        title: "Live update posted",
+        description: `Saved timeline update to '${activeBlog.title}'.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not post update",
+        description: error instanceof Error ? error.message : "Request failed.",
+        variant: "error",
+      });
+    }
   }
 
   return (
@@ -125,7 +150,7 @@ export default function LiveBlogsPage() {
         eyebrow="Live Desk"
         eyebrowColor="#D49E35"
         title="Live Blogs"
-        description="Manage running editorial desks, timestamped timeline updates, and linked deep-dive stories (fictional demo streams)."
+        description="Manage running editorial desks, timestamped timeline updates, and linked deep-dive stories."
         statsStrip={[
           {
             label: "Active Live",
@@ -171,13 +196,15 @@ export default function LiveBlogsPage() {
                 )}
               >
                 <div className="relative h-28 w-full bg-[#314342]">
-                  <Image
-                    src={blog.coverImage}
-                    alt={blog.coverImageAlt}
-                    fill
-                    sizes="360px"
-                    className="object-cover opacity-85"
-                  />
+                  {blog.coverImage && (
+                    <Image
+                      src={blog.coverImage}
+                      alt={blog.coverImageAlt}
+                      fill
+                      sizes="360px"
+                      className="object-cover opacity-85"
+                    />
+                  )}
                   <div className="absolute inset-0 bg-gradient-to-t from-[#243332]/90 via-[#3D5251]/35 to-transparent" />
                   <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
                     <span
@@ -239,12 +266,21 @@ export default function LiveBlogsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        updateLiveBlog(activeBlog.id, { status: "ended" });
-                        showToast({
-                          title: "Marked coverage as ended",
-                          description: "Live stream transitioned to archive state.",
-                          variant: "info",
-                        });
+                        void updateLiveBlog(activeBlog.id, { status: "ended" })
+                          .then(() => {
+                            showToast({
+                              title: "Marked coverage as ended",
+                              description: "Live stream transitioned to archive state.",
+                              variant: "info",
+                            });
+                          })
+                          .catch((error) => {
+                            showToast({
+                              title: "Could not update stream",
+                              description: error instanceof Error ? error.message : "Request failed.",
+                              variant: "error",
+                            });
+                          });
                       }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FBECE9] px-4 text-[12px] font-bold text-[#B84739] hover:bg-white cursor-pointer"
                     >
@@ -255,11 +291,20 @@ export default function LiveBlogsPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        updateLiveBlog(activeBlog.id, { status: "live" });
-                        showToast({
-                          title: "Marked coverage live",
-                          description: "Live badge reactivated on timeline.",
-                        });
+                        void updateLiveBlog(activeBlog.id, { status: "live" })
+                          .then(() => {
+                            showToast({
+                              title: "Marked coverage live",
+                              description: "Live badge reactivated on timeline.",
+                            });
+                          })
+                          .catch((error) => {
+                            showToast({
+                              title: "Could not update stream",
+                              description: error instanceof Error ? error.message : "Request failed.",
+                              variant: "error",
+                            });
+                          });
                       }}
                       className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D49E35] px-4 text-[12px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
                     >
@@ -267,6 +312,14 @@ export default function LiveBlogsPage() {
                       Mark Live
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setDeleteBlogTarget(activeBlog)}
+                    aria-label={`Delete ${activeBlog.title}`}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#314342] text-[#F2B5AA] hover:bg-[#B84739] hover:text-white cursor-pointer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             </section>
@@ -372,9 +425,15 @@ export default function LiveBlogsPage() {
                         <div className="flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() =>
-                              reorderLiveUpdate(activeBlog.id, upd.id, "up")
-                            }
+                            onClick={() => {
+                              void reorderLiveUpdate(activeBlog.id, upd.id, "up").catch((error) => {
+                                showToast({
+                                  title: "Could not reorder update",
+                                  description: error instanceof Error ? error.message : "Request failed.",
+                                  variant: "error",
+                                });
+                              });
+                            }}
                             disabled={idx === 0}
                             aria-label="Move update up"
                             className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#E3ECEB] disabled:opacity-30 cursor-pointer"
@@ -383,9 +442,15 @@ export default function LiveBlogsPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              reorderLiveUpdate(activeBlog.id, upd.id, "down")
-                            }
+                            onClick={() => {
+                              void reorderLiveUpdate(activeBlog.id, upd.id, "down").catch((error) => {
+                                showToast({
+                                  title: "Could not reorder update",
+                                  description: error instanceof Error ? error.message : "Request failed.",
+                                  variant: "error",
+                                });
+                              });
+                            }}
                             disabled={idx === activeBlog.updates.length - 1}
                             aria-label="Move update down"
                             className="rounded-full p-1.5 text-[#6C7E7C] hover:bg-[#E3ECEB] disabled:opacity-30 cursor-pointer"
@@ -645,12 +710,22 @@ export default function LiveBlogsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    updateLiveBlog(blogDraft.id, blogDraft);
-                    setEditBlogOpen(false);
-                    showToast({
-                      title: "Live blog updated",
-                      description: `Saved details for '${blogDraft.title}'.`,
-                    });
+                    const draft = blogDraft;
+                    void updateLiveBlog(draft.id, draft)
+                      .then(() => {
+                        setEditBlogOpen(false);
+                        showToast({
+                          title: "Live blog updated",
+                          description: `Saved details for '${draft.title}'.`,
+                        });
+                      })
+                      .catch((error) => {
+                        showToast({
+                          title: "Could not update live blog",
+                          description: error instanceof Error ? error.message : "Request failed.",
+                          variant: "error",
+                        });
+                      });
                   }}
                   className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-cobalt px-4 text-[12.5px] font-semibold text-white cursor-pointer"
                 >
@@ -710,9 +785,19 @@ export default function LiveBlogsPage() {
                 <button
                   type="button"
                   onClick={() => {
-                    editLiveUpdate(activeBlog.id, editingUpdate.id, editingUpdate);
-                    setEditingUpdate(null);
-                    showToast({ title: "Timeline update edited" });
+                    const upd = editingUpdate;
+                    void editLiveUpdate(activeBlog.id, upd.id, upd)
+                      .then(() => {
+                        setEditingUpdate(null);
+                        showToast({ title: "Timeline update edited" });
+                      })
+                      .catch((error) => {
+                        showToast({
+                          title: "Could not edit update",
+                          description: error instanceof Error ? error.message : "Request failed.",
+                          variant: "error",
+                        });
+                      });
                   }}
                   className="h-9 rounded-lg bg-cobalt px-4 text-[12.5px] font-semibold text-white cursor-pointer"
                 >
@@ -741,15 +826,54 @@ export default function LiveBlogsPage() {
         onClose={() => setDeleteUpdateTarget(null)}
         onConfirm={() => {
           if (!deleteUpdateTarget || !activeBlog) return;
-          deleteLiveUpdate(activeBlog.id, deleteUpdateTarget.id);
-          showToast({
-            title: "Live update deleted",
-            variant: "info",
-          });
+          const upd = deleteUpdateTarget;
+          void deleteLiveUpdate(activeBlog.id, upd.id)
+            .then(() => {
+              showToast({
+                title: "Live update deleted",
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not delete update",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
         }}
         title="Delete timeline update?"
-        description="Removes this entry from the live blog feed."
+        description="Removes this entry from the live blog feed in PostgreSQL."
         confirmLabel="Delete Update"
+        variant="danger"
+      />
+
+      <ConfirmationDialog
+        open={deleteBlogTarget !== null}
+        onClose={() => setDeleteBlogTarget(null)}
+        onConfirm={() => {
+          if (!deleteBlogTarget) return;
+          const target = deleteBlogTarget;
+          void deleteLiveBlog(target.id)
+            .then(() => {
+              if (selectedId === target.id) setSelectedId("");
+              showToast({
+                title: "Live blog deleted",
+                description: `Removed '${target.title}' and its updates.`,
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not delete live blog",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
+        }}
+        title="Delete this live blog?"
+        description="Permanently deletes this live blog stream and all of its timeline updates from PostgreSQL."
+        confirmLabel="Delete Live Blog"
         variant="danger"
       />
     </div>

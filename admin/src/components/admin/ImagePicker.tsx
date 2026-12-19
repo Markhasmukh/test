@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { Check, ImagePlus, Search, X } from "lucide-react";
+import { Check, ImagePlus, Loader2, Search, Upload, X } from "lucide-react";
 import { useAdminStore } from "@/context/AdminStoreContext";
+import { uploadMediaFile } from "@/lib/media-client";
 import { cn } from "@/lib/utils";
 import type { AdminMediaItem } from "@/types/admin";
 
@@ -22,9 +23,12 @@ export function ImagePickerModal({
   onSelect,
   title = "Select Image from Media Library",
 }: ImagePickerModalProps) {
-  const { media } = useAdminStore();
+  const { media, registerUploadedMedia } = useAdminStore();
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState<string>("all");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -37,8 +41,40 @@ export function ImagePickerModal({
 
   if (!open) return null;
 
+  async function handleQuickUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadError(null);
+    setUploading(true);
+    try {
+      const targetFolder =
+        folder === "articles" ||
+        folder === "authors" ||
+        folder === "categories" ||
+        folder === "brand" ||
+        folder === "uploads"
+          ? folder
+          : "articles";
+      const created = await uploadMediaFile(file, {
+        folder: targetFolder,
+        uploadedBy: "Editorial Studio",
+      });
+      registerUploadedMedia(created);
+      onSelect(created);
+      onClose();
+    } catch (error) {
+      setUploadError(
+        error instanceof Error ? error.message : "Image upload failed."
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
   const filtered = media.filter((item) => {
-    if (folder !== "all" && item.folder !== folder) return false;
+    if (folder === "s3" && item.storageSource !== "s3") return false;
+    if (folder !== "all" && folder !== "s3" && item.folder !== folder) return false;
     if (!query.trim()) return true;
     const q = query.toLowerCase();
     return (
@@ -68,18 +104,45 @@ export function ImagePickerModal({
             <div>
               <h2 className="text-[15px] font-bold text-ink">{title}</h2>
               <p className="text-[12px] text-muted">
-                Choose a verified Klientyora media asset
+                Choose a verified Klientyora media asset or upload a new AVIF-optimized image
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close image picker"
-            className="rounded-lg p-1.5 text-muted hover:bg-slate-100 hover:text-ink cursor-pointer"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              ref={uploadInputRef}
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,.avif,.gif,image/jpeg,image/png,image/webp,image/avif,image/gif"
+              onChange={(e) => void handleQuickUpload(e)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={uploading}
+              onClick={() => uploadInputRef.current?.click()}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#D49E35] px-3 text-[12px] font-bold text-white hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
+            >
+              {uploading ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  Optimizing...
+                </>
+              ) : (
+                <>
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  Upload New
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close image picker"
+              className="rounded-lg p-1.5 text-muted hover:bg-slate-100 hover:text-ink cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 border-b border-border bg-canvas/70 px-5 py-3">
@@ -96,8 +159,8 @@ export function ImagePickerModal({
               className="h-9 w-full rounded-lg border border-border bg-white pl-9 pr-3 text-[13px] text-ink focus:border-cobalt focus:outline-none"
             />
           </div>
-          <div className="flex items-center gap-1.5">
-            {(["all", "articles", "authors", "brand", "uploads"] as const).map(
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["all", "s3", "articles", "authors", "brand", "uploads"] as const).map(
               (tab) => (
                 <button
                   key={tab}
@@ -110,12 +173,18 @@ export function ImagePickerModal({
                       : "bg-white border border-border text-muted hover:text-ink"
                   )}
                 >
-                  {tab}
+                  {tab === "s3" ? "S3 Uploaded" : tab}
                 </button>
               )
             )}
           </div>
         </div>
+
+        {uploadError && (
+          <div className="border-b border-[#C95D4E]/30 bg-[#FBECE9] px-5 py-2 text-[12px] font-semibold text-[#8E3528]">
+            {uploadError}
+          </div>
+        )}
 
         <div className="flex-1 overflow-y-auto p-5 admin-scrollbar">
           {filtered.length === 0 ? (
@@ -143,12 +212,16 @@ export function ImagePickerModal({
                   >
                     <div className="relative aspect-[16/10] w-full bg-slate-100">
                       <Image
-                        src={item.url}
-                        alt={item.alt}
+                        src={item.thumbnailUrl ?? item.url}
+                        alt={item.alt || item.filename}
                         fill
+                        unoptimized
                         sizes="220px"
                         className="object-cover transition-transform duration-300 group-hover:scale-105"
                       />
+                      <span className="absolute left-2 top-2 rounded-full bg-navy/85 px-2 py-0.5 font-mono text-[9.5px] font-bold text-white">
+                        {item.format}
+                      </span>
                       {isSelected && (
                         <span className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-cobalt text-white shadow">
                           <Check className="h-3.5 w-3.5" aria-hidden="true" />

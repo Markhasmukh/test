@@ -19,6 +19,7 @@ import type { Article } from "@/data/articles";
 import { CATEGORY_MAP } from "@/data/categories";
 import { bodySerif } from "@/lib/fonts";
 import { cn, truncateText } from "@/lib/utils";
+import { EmptySection } from "@/components/shared/EmptySection";
 
 /** Excerpt limit under the main story, in characters. */
 const HERO_EXCERPT_MAX = 160;
@@ -100,7 +101,26 @@ export function HeroCarousel({
     return () => window.clearTimeout(timer);
   }, [activeIndex, isPaused, heroArticles.length]);
 
-  if (!current) return null;
+  // No featured stories: keep the section and its layout, with placeholders.
+  if (!current) {
+    return (
+      <section
+        aria-label="Top stories"
+        className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8 pt-6 pb-4"
+      >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+          <EmptySection
+            message="No top stories yet. Featured articles will appear here."
+            className="lg:col-span-7 flex min-h-[260px] items-center justify-center"
+          />
+          <EmptySection
+            message="More top stories will appear here."
+            className="lg:col-span-5 flex min-h-[260px] items-center justify-center"
+          />
+        </div>
+      </section>
+    );
+  }
 
   // Side column: trending first, then other stories; never repeat a slide.
   const heroSlugs = new Set(heroArticles.map((a) => a.slug));
@@ -233,6 +253,10 @@ export function HeroCarousel({
 
         {/* RIGHT: more top stories (5 cols on lg) */}
         <aside aria-label="More top stories" className="lg:col-span-5">
+          {sideArticles.length === 0 && (
+            <EmptySection message="More top stories will appear here." className="flex h-full min-h-[200px] items-center justify-center" />
+          )}
+
           {sideImageArticles.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               {sideImageArticles.map((article) => (

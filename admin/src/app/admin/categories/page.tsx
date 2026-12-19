@@ -25,6 +25,7 @@ export default function CategoriesPage() {
   const { showToast } = useToast();
 
   const [editing, setEditing] = useState<AdminCategory | null>(null);
+  const [saving, setSaving] = useState(false);
   const [newSubtopic, setNewSubtopic] = useState("");
   const [pickerTarget, setPickerTarget] = useState<"hero" | "explore" | null>(null);
 
@@ -34,15 +35,26 @@ export default function CategoriesPage() {
     return { count: items.length, views };
   }
 
-  function handleSaveCategory(e: React.FormEvent) {
+  async function handleSaveCategory(e: React.FormEvent) {
     e.preventDefault();
-    if (!editing) return;
-    updateCategory(editing.slug, editing);
-    showToast({
-      title: "Category updated",
-      description: `Saved editorial metadata and presentation tokens for ${editing.name}.`,
-    });
-    setEditing(null);
+    if (!editing || saving) return;
+    setSaving(true);
+    try {
+      await updateCategory(editing.slug, editing);
+      showToast({
+        title: "Category updated",
+        description: `Saved editorial metadata and presentation tokens for ${editing.name}.`,
+      });
+      setEditing(null);
+    } catch (error) {
+      showToast({
+        title: "Could not save category",
+        description: error instanceof Error ? error.message : "Database update failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -74,13 +86,15 @@ export default function CategoriesPage() {
               <div>
                 {/* Hero banner preview */}
                 <div className="relative h-36 w-full overflow-hidden bg-[#314342]">
-                  <Image
-                    src={cat.heroImage}
-                    alt={cat.name}
-                    fill
-                    sizes="440px"
-                    className="object-cover opacity-85 transition-transform duration-500 group-hover:scale-105"
-                  />
+                  {cat.heroImage && (
+                    <Image
+                      src={cat.heroImage}
+                      alt={cat.name}
+                      fill
+                      sizes="440px"
+                      className="object-cover opacity-85 transition-transform duration-500 group-hover:scale-105"
+                    />
+                  )}
                   <div
                     aria-hidden="true"
                     className="absolute inset-0 bg-gradient-to-t from-[#243332]/90 via-[#3D5251]/35 to-transparent"
@@ -463,10 +477,11 @@ export default function CategoriesPage() {
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
+                  disabled={saving}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Save Category
+                  {saving ? "Saving..." : "Save Category"}
                 </button>
               </div>
             </form>

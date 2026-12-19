@@ -7,7 +7,7 @@ import pg from "pg";
 const { Client } = pg;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const environment = process.env.DB_ENVIRONMENT;
-const connectionString = process.env.DATABASE_MIGRATION_URL;
+const connectionString = process.env.DATABASE_URL;
 
 if (!environment || !["local", "test", "staging", "production"].includes(environment)) {
   throw new Error("Set DB_ENVIRONMENT to local, test, staging, or production before migrating.");
@@ -22,7 +22,7 @@ if (environment === "production") {
     throw new Error("DB_SSL_MODE=require is required for production migrations.");
   }
 }
-if (!connectionString) throw new Error("Set DATABASE_MIGRATION_URL to the database you intend to migrate.");
+if (!connectionString) throw new Error("Set DATABASE_URL to the database you intend to migrate.");
 console.log(`Migrating DB_ENVIRONMENT=${environment}…`);
 
 const client = new Client({ connectionString, application_name: "klientyora-migrations", ssl: process.env.DB_SSL_MODE === "require" ? { rejectUnauthorized: true } : undefined });

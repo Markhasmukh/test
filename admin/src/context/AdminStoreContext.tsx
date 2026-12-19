@@ -8,23 +8,15 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { INITIAL_ARTICLES } from "@/data/admin/articles";
-import { INITIAL_AUTHORS } from "@/data/admin/authors";
-import { INITIAL_CATEGORIES } from "@/data/admin/categories";
-import { INITIAL_MEDIA } from "@/data/admin/media";
+import { adminApi } from "@/lib/admin-api";
 import {
-  INITIAL_ACTIVITIES,
-  INITIAL_HOMEPAGE_CONFIG,
-  INITIAL_LIVE_BLOGS,
-  INITIAL_SEO_CONFIG,
-  INITIAL_SITE_SETTINGS,
-  INITIAL_SUBSCRIBERS,
-  INITIAL_TEAM_MEMBERS,
-} from "@/data/admin/operations";
-import { INITIAL_TAGS } from "@/data/admin/tags";
+  deleteMediaAsset,
+  listMediaAssets,
+  updateMediaAsset,
+  type DeleteMediaResponse,
+} from "@/lib/media-client";
 import { normalizeArticleRecord } from "@/schemas/articleOptimization";
 import type {
-  ActivityType,
   AdminArticle,
   AdminAuthor,
   AdminCategory,
@@ -42,9 +34,6 @@ import type {
   TeamMember,
   TeamRole,
 } from "@/types/admin";
-import { slugify } from "@/lib/utils";
-
-const STORAGE_KEY = "klientyora_admin_demo_v1";
 
 interface AdminPersistedState {
   articles: AdminArticle[];
@@ -61,129 +50,216 @@ interface AdminPersistedState {
   activities: EditorialActivity[];
 }
 
-function getDefaultState(): AdminPersistedState {
+const EMPTY_HOMEPAGE_CONFIG: HomepageConfig = {
+  heroItems: [],
+  trendingItems: [],
+  latestSection: { title: "Latest Articles", count: 16, showCategoryTabs: true },
+  exploreInDepth: { visible: true, heading: "", description: "", categoryOrder: [] },
+  categorySections: [],
+  newsletterBanner: { enabled: true, headline: "", description: "", ctaLabel: "Subscribe Free" },
+};
+
+const EMPTY_SEO_CONFIG: SeoConfig = {
+  siteTitle: "Klientyora",
+  titleTemplate: "%s | Klientyora",
+  metaDescription: "",
+  canonicalBaseUrl: "https://klientyora.com",
+  trailingSlash: false,
+  defaultOgImage: "",
+  defaultOgTitle: "",
+  defaultOgDescription: "",
+  twitterHandle: "",
+  robotsAllowIndex: true,
+  robotsAllowFollow: true,
+  sitemapUrl: "",
+  rssUrl: "",
+  robotsTxtPreview: "",
+  articleSeoTemplate: "",
+  categorySeoTemplate: "",
+  authorSeoTemplate: "",
+  enableArticleJsonLd: true,
+  enableFaqJsonLd: true,
+};
+
+const EMPTY_SITE_SETTINGS: SiteSettings = {
+  general: {
+    siteName: "Klientyora",
+    tagline: "",
+    description: "",
+    timezone: "UTC",
+    dateFormat: "MMM d, yyyy",
+    contactEmail: "",
+  },
+  branding: {
+    primaryColor: "#315BFF",
+    logoLight: "",
+    logoDark: "",
+    favicon: "",
+    socialX: "",
+    socialLinkedIn: "",
+    socialGitHub: "",
+    socialYouTube: "",
+  },
+  navigation: { headerLinks: [], footerLinks: [] },
+  account: { name: "Admin", email: "", role: "Admin", avatar: "", location: "" },
+  security: {
+    twoFactorEnabled: false,
+    sessionTimeoutMinutes: 120,
+    sessions: [],
+    loginActivity: [],
+  },
+};
+
+function getEmptyState(): AdminPersistedState {
   return {
-    articles: INITIAL_ARTICLES.map(normalizeArticleRecord),
-    authors: INITIAL_AUTHORS,
-    categories: INITIAL_CATEGORIES,
-    tags: INITIAL_TAGS,
-    media: INITIAL_MEDIA,
-    homepageConfig: INITIAL_HOMEPAGE_CONFIG,
-    liveBlogs: INITIAL_LIVE_BLOGS,
-    subscribers: INITIAL_SUBSCRIBERS,
-    seoConfig: INITIAL_SEO_CONFIG,
-    siteSettings: INITIAL_SITE_SETTINGS,
-    teamMembers: INITIAL_TEAM_MEMBERS,
-    activities: INITIAL_ACTIVITIES,
+    articles: [],
+    authors: [],
+    categories: [],
+    tags: [],
+    media: [],
+    homepageConfig: EMPTY_HOMEPAGE_CONFIG,
+    liveBlogs: [],
+    subscribers: [],
+    seoConfig: EMPTY_SEO_CONFIG,
+    siteSettings: EMPTY_SITE_SETTINGS,
+    teamMembers: [],
+    activities: [],
   };
 }
 
 interface AdminStoreContextValue extends AdminPersistedState {
   hydrated: boolean;
+  storeLoading: boolean;
+  storeError: string | null;
+  mediaLoading: boolean;
+  mediaError: string | null;
+  cdnConfigured: boolean;
+  refreshAll: () => Promise<void>;
+  refreshMedia: () => Promise<void>;
+  refreshActivities: () => Promise<void>;
   // Articles
   getArticleById: (id: string) => AdminArticle | undefined;
-  createArticle: (article: Omit<AdminArticle, "id" | "updatedAt" | "views">) => AdminArticle;
-  updateArticle: (id: string, patch: Partial<AdminArticle>, activityNote?: string) => void;
-  updateArticleStatus: (id: string, status: ArticleStatus) => void;
-  duplicateArticle: (id: string) => AdminArticle | null;
-  deleteArticle: (id: string) => void;
+  createArticle: (article: Omit<AdminArticle, "id" | "updatedAt" | "views">) => Promise<AdminArticle>;
+  updateArticle: (id: string, patch: Partial<AdminArticle>) => Promise<AdminArticle>;
+  updateArticleStatus: (id: string, status: ArticleStatus, publishedAt?: string) => Promise<AdminArticle>;
+  duplicateArticle: (id: string) => Promise<AdminArticle>;
+  deleteArticle: (id: string) => Promise<void>;
   // Authors
   getAuthorById: (id: string) => AdminAuthor | undefined;
-  createAuthor: (author: Omit<AdminAuthor, "id" | "joinedAt">) => AdminAuthor;
-  updateAuthor: (id: string, patch: Partial<AdminAuthor>) => void;
-  deleteAuthor: (id: string) => void;
+  createAuthor: (author: Omit<AdminAuthor, "id" | "joinedAt">) => Promise<AdminAuthor>;
+  updateAuthor: (id: string, patch: Partial<AdminAuthor>) => Promise<AdminAuthor>;
+  deleteAuthor: (id: string) => Promise<void>;
   // Categories
   getCategoryBySlug: (slug: CategorySlug) => AdminCategory | undefined;
-  updateCategory: (slug: CategorySlug, patch: Partial<AdminCategory>) => void;
+  updateCategory: (slug: CategorySlug, patch: Partial<AdminCategory>) => Promise<AdminCategory>;
   // Tags
-  createTag: (input: { name: string; slug?: string; description: string }) => AdminTag;
-  updateTag: (id: string, patch: Partial<AdminTag>) => void;
-  deleteTag: (id: string) => void;
-  // Media
-  addMediaItem: (item: Omit<AdminMediaItem, "id" | "uploadedAt">) => AdminMediaItem;
-  updateMediaItem: (id: string, patch: Partial<AdminMediaItem>) => void;
-  deleteMediaItem: (id: string) => void;
+  createTag: (input: { name: string; slug?: string; description: string }) => Promise<AdminTag>;
+  updateTag: (id: string, patch: Partial<AdminTag>) => Promise<AdminTag>;
+  deleteTag: (id: string) => Promise<void>;
+  // Media (backed by PostgreSQL + S3 via /api/media)
+  registerUploadedMedia: (item: AdminMediaItem) => void;
+  updateMediaItem: (id: string, patch: Partial<AdminMediaItem>) => Promise<void>;
+  deleteMediaItem: (id: string) => Promise<DeleteMediaResponse>;
   // Homepage
-  updateHomepageConfig: (next: HomepageConfig) => void;
+  updateHomepageConfig: (next: HomepageConfig) => Promise<HomepageConfig>;
   // Live blogs
-  createLiveBlog: (input: Omit<AdminLiveBlog, "id" | "updates">) => AdminLiveBlog;
-  updateLiveBlog: (id: string, patch: Partial<AdminLiveBlog>) => void;
-  addLiveUpdate: (blogId: string, update: Omit<AdminLiveUpdate, "id">) => void;
-  editLiveUpdate: (blogId: string, updateId: string, patch: Partial<AdminLiveUpdate>) => void;
-  deleteLiveUpdate: (blogId: string, updateId: string) => void;
-  reorderLiveUpdate: (blogId: string, updateId: string, direction: "up" | "down") => void;
+  createLiveBlog: (input: Omit<AdminLiveBlog, "id" | "updates">) => Promise<AdminLiveBlog>;
+  updateLiveBlog: (id: string, patch: Partial<AdminLiveBlog>) => Promise<AdminLiveBlog>;
+  deleteLiveBlog: (id: string) => Promise<void>;
+  addLiveUpdate: (blogId: string, update: Omit<AdminLiveUpdate, "id">) => Promise<AdminLiveUpdate>;
+  editLiveUpdate: (blogId: string, updateId: string, patch: Partial<AdminLiveUpdate>) => Promise<AdminLiveUpdate>;
+  deleteLiveUpdate: (blogId: string, updateId: string) => Promise<void>;
+  reorderLiveUpdate: (blogId: string, updateId: string, direction: "up" | "down") => Promise<void>;
   // Newsletter
-  addSubscriber: (input: { email: string; name: string; source: NewsletterSubscriber["source"] }) => void;
-  toggleSubscriberStatus: (id: string) => void;
+  addSubscriber: (input: {
+    email: string;
+    name: string;
+    source: NewsletterSubscriber["source"];
+  }) => Promise<NewsletterSubscriber>;
+  toggleSubscriberStatus: (id: string) => Promise<NewsletterSubscriber>;
+  deleteSubscriber: (id: string) => Promise<void>;
   // SEO & Settings & Team
-  updateSeoConfig: (next: SeoConfig) => void;
-  updateSiteSettings: (next: SiteSettings) => void;
-  inviteTeamMember: (input: { name: string; email: string; role: TeamRole; department: string }) => void;
-  updateTeamMemberRole: (id: string, role: TeamRole) => void;
-  removeTeamMember: (id: string) => void;
-  // Reset demo
-  resetDemoState: () => void;
+  updateSeoConfig: (next: SeoConfig) => Promise<SeoConfig>;
+  updateSiteSettings: (next: SiteSettings) => Promise<SiteSettings>;
+  inviteTeamMember: (input: {
+    name: string;
+    email: string;
+    role: TeamRole;
+    department: string;
+  }) => Promise<TeamMember>;
+  updateTeamMemberRole: (id: string, role: TeamRole) => Promise<TeamMember>;
+  removeTeamMember: (id: string) => Promise<void>;
 }
 
 const AdminStoreContext = createContext<AdminStoreContextValue | null>(null);
 
 export function AdminStoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AdminPersistedState>(getDefaultState);
+  const [state, setState] = useState<AdminPersistedState>(getEmptyState);
   const [hydrated, setHydrated] = useState(false);
+  const [storeLoading, setStoreLoading] = useState(true);
+  const [storeError, setStoreError] = useState<string | null>(null);
+  const [mediaLoading, setMediaLoading] = useState(true);
+  const [mediaError, setMediaError] = useState<string | null>(null);
+  const [cdnConfigured, setCdnConfigured] = useState(false);
 
-  useEffect(() => {
+  const refreshMedia = useCallback(async () => {
+    setMediaLoading(true);
     try {
-      const saved = window.sessionStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<AdminPersistedState>;
-        setState((prev) => ({
-          ...prev,
-          ...parsed,
-          articles: (parsed.articles ?? prev.articles).map(normalizeArticleRecord),
-        }));
-      }
-    } catch {
-      // Ignore invalid session storage payloads
+      const { items, cdnConfigured: configured } = await listMediaAssets();
+      setCdnConfigured(configured);
+      setMediaError(null);
+      setState((prev) => ({ ...prev, media: items }));
+    } catch (error) {
+      setMediaError(error instanceof Error ? error.message : "Could not load uploaded media.");
     } finally {
+      setMediaLoading(false);
+    }
+  }, []);
+
+  const refreshActivities = useCallback(async () => {
+    try {
+      const { items } = await adminApi.listActivities(30);
+      setState((prev) => ({ ...prev, activities: items }));
+    } catch {
+      // Activity feed refresh is non-blocking after a committed mutation.
+    }
+  }, []);
+
+  const refreshAll = useCallback(async () => {
+    setStoreLoading(true);
+    try {
+      const data = await adminApi.bootstrap();
+      setStoreError(null);
+      setState((prev) => ({
+        ...prev,
+        articles: data.articles.map(normalizeArticleRecord),
+        authors: data.authors,
+        categories: data.categories,
+        tags: data.tags,
+        liveBlogs: data.liveBlogs,
+        subscribers: data.subscribers,
+        teamMembers: data.teamMembers,
+        activities: data.activities,
+        homepageConfig: data.homepageConfig,
+        seoConfig: data.seoConfig,
+        siteSettings: data.siteSettings,
+      }));
+    } catch (error) {
+      setStoreError(
+        error instanceof Error ? error.message : "Could not load admin data from the backend."
+      );
+    } finally {
+      setStoreLoading(false);
       setHydrated(true);
     }
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota exceeded in browser preview
-    }
-  }, [state, hydrated]);
+    void refreshAll();
+    void refreshMedia();
+  }, [refreshAll, refreshMedia]);
 
-  const prependActivity = useCallback(
-    (
-      prev: AdminPersistedState,
-      input: {
-        type: ActivityType;
-        title: string;
-        description: string;
-        actorName?: string;
-        actorAvatar?: string;
-        href?: string;
-      }
-    ): EditorialActivity[] => {
-      const entry: EditorialActivity = {
-        id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-        type: input.type,
-        title: input.title,
-        description: input.description,
-        actorName: input.actorName ?? prev.siteSettings.account.name,
-        actorAvatar: input.actorAvatar ?? prev.siteSettings.account.avatar,
-        timestamp: new Date().toISOString(),
-        href: input.href,
-      };
-      return [entry, ...prev.activities].slice(0, 24);
-    },
-    []
-  );
+  /* -------- Articles -------- */
 
   const getArticleById = useCallback(
     (id: string) => state.articles.find((a) => a.id === id),
@@ -191,158 +267,81 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const createArticle = useCallback(
-    (input: Omit<AdminArticle, "id" | "updatedAt" | "views">) => {
-      const id = `art-${Date.now().toString(36)}`;
-      const created = normalizeArticleRecord({
-        ...input,
-        id,
-        updatedAt: new Date().toISOString(),
-        views: input.status === "published" ? 120 : 0,
-      });
+    async (input: Omit<AdminArticle, "id" | "updatedAt" | "views">) => {
+      const { article } = await adminApi.createArticle(input);
+      const normalized = normalizeArticleRecord(article);
       setState((prev) => ({
         ...prev,
-        articles: [created, ...prev.articles],
-        activities: prependActivity(prev, {
-          type:
-            created.status === "published"
-              ? "article_published"
-              : created.status === "scheduled"
-                ? "article_scheduled"
-                : "draft_updated",
-          title:
-            created.status === "published"
-              ? "Published new article"
-              : created.status === "scheduled"
-                ? "Scheduled new article"
-                : "Created article draft",
-          description: `'${created.title}' added in ${created.categorySlug}.`,
-          href: `/admin/articles/${created.id}/edit`,
-        }),
+        articles: [normalized, ...prev.articles],
       }));
-      return created;
+      void refreshActivities();
+      return normalized;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const updateArticle = useCallback(
-    (id: string, patch: Partial<AdminArticle>, activityNote?: string) => {
-      setState((prev) => {
-        const target = prev.articles.find((a) => a.id === id);
-        if (!target) return prev;
-        const nextStatus = patch.status ?? target.status;
-        const nextTitle = patch.title ?? target.title;
-        const nextArticles = prev.articles.map((a) =>
-          a.id === id
-            ? normalizeArticleRecord({
-                ...a,
-                ...patch,
-                updatedAt: new Date().toISOString(),
-              })
-            : a
-        );
-        return {
-          ...prev,
-          articles: nextArticles,
-          activities: prependActivity(prev, {
-            type:
-              nextStatus === "published"
-                ? "article_published"
-                : nextStatus === "scheduled"
-                  ? "article_scheduled"
-                  : "draft_updated",
-            title: activityNote ?? "Updated article",
-            description: `Saved changes to '${nextTitle}'.`,
-            href: `/admin/articles/${id}/edit`,
-          }),
-        };
-      });
+    async (id: string, patch: Partial<AdminArticle>) => {
+      const { article } = await adminApi.updateArticle(id, patch);
+      const normalized = normalizeArticleRecord(article);
+      setState((prev) => ({
+        ...prev,
+        articles: prev.articles.map((a) => (a.id === id ? normalized : a)),
+      }));
+      void refreshActivities();
+      return normalized;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const updateArticleStatus = useCallback(
-    (id: string, status: ArticleStatus) => {
-      setState((prev) => {
-        const target = prev.articles.find((a) => a.id === id);
-        if (!target) return prev;
-        const nextArticles = prev.articles.map((a) =>
-          a.id === id
-            ? { ...a, status, updatedAt: new Date().toISOString() }
-            : a
-        );
-        return {
-          ...prev,
-          articles: nextArticles,
-          activities: prependActivity(prev, {
-            type:
-              status === "published"
-                ? "article_published"
-                : status === "scheduled"
-                  ? "article_scheduled"
-                  : "draft_updated",
-            title: `Article marked ${status.replace("_", " ")}`,
-            description: `'${target.title}' status changed to ${status.replace("_", " ")}.`,
-            href: `/admin/articles/${id}/edit`,
-          }),
-        };
-      });
+    async (id: string, status: ArticleStatus, publishedAt?: string) => {
+      const patch: Partial<AdminArticle> = { status };
+      if (publishedAt !== undefined) patch.publishedAt = publishedAt;
+      const { article } = await adminApi.updateArticle(id, patch);
+      const normalized = normalizeArticleRecord(article);
+      setState((prev) => ({
+        ...prev,
+        articles: prev.articles.map((a) => (a.id === id ? normalized : a)),
+      }));
+      void refreshActivities();
+      return normalized;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const duplicateArticle = useCallback(
-    (id: string) => {
-      const source = state.articles.find((a) => a.id === id);
-      if (!source) return null;
-      const copyId = `art-${Date.now().toString(36)}`;
-      const copy: AdminArticle = {
-        ...source,
-        id: copyId,
-        title: `${source.title} (Copy)`,
-        slug: `${source.slug}-copy-${Math.random().toString(36).slice(2, 5)}`,
-        status: "draft",
-        featured: false,
-        views: 0,
-        updatedAt: new Date().toISOString(),
-      };
+    async (id: string) => {
+      const { article } = await adminApi.duplicateArticle(id);
+      const normalized = normalizeArticleRecord(article);
       setState((prev) => ({
         ...prev,
-        articles: [copy, ...prev.articles],
-        activities: prependActivity(prev, {
-          type: "draft_updated",
-          title: "Duplicated article as draft",
-          description: `Created a draft copy of '${source.title}'.`,
-          href: `/admin/articles/${copyId}/edit`,
-        }),
+        articles: [normalized, ...prev.articles],
       }));
-      return copy;
+      void refreshActivities();
+      return normalized;
     },
-    [state.articles, prependActivity]
+    [refreshActivities]
   );
 
   const deleteArticle = useCallback(
-    (id: string) => {
-      setState((prev) => {
-        const target = prev.articles.find((a) => a.id === id);
-        if (!target) return prev;
-        return {
-          ...prev,
-          articles: prev.articles.filter((a) => a.id !== id),
-          homepageConfig: {
-            ...prev.homepageConfig,
-            heroItems: prev.homepageConfig.heroItems.filter((h) => h.articleId !== id),
-            trendingItems: prev.homepageConfig.trendingItems.filter((t) => t.articleId !== id),
-          },
-          activities: prependActivity(prev, {
-            type: "draft_updated",
-            title: "Removed article from CMS",
-            description: `Deleted '${target.title}'.`,
-          }),
-        };
-      });
+    async (id: string) => {
+      await adminApi.deleteArticle(id);
+      setState((prev) => ({
+        ...prev,
+        articles: prev.articles.filter((a) => a.id !== id),
+        homepageConfig: {
+          ...prev.homepageConfig,
+          heroItems: prev.homepageConfig.heroItems.filter((h) => h.articleId !== id),
+          trendingItems: prev.homepageConfig.trendingItems.filter((t) => t.articleId !== id),
+        },
+      }));
+      void refreshActivities();
     },
-    [prependActivity]
+    [refreshActivities]
   );
+
+  /* -------- Authors -------- */
 
   const getAuthorById = useCallback(
     (id: string) => state.authors.find((a) => a.id === id),
@@ -350,66 +349,41 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const createAuthor = useCallback(
-    (input: Omit<AdminAuthor, "id" | "joinedAt">) => {
-      const id = slugify(input.slug || input.name) || `author-${Date.now().toString(36)}`;
-      const created: AdminAuthor = {
-        ...input,
-        id,
-        joinedAt: new Date().toISOString().slice(0, 10),
-      };
-      setState((prev) => ({
-        ...prev,
-        authors: [...prev.authors, created],
-        activities: prependActivity(prev, {
-          type: "author_added",
-          title: "Added author profile",
-          description: `${created.name} joined as ${created.role}.`,
-          href: `/admin/authors/${created.id}/edit`,
-        }),
-      }));
-      return created;
+    async (input: Omit<AdminAuthor, "id" | "joinedAt">) => {
+      const { author } = await adminApi.createAuthor(input);
+      setState((prev) => ({ ...prev, authors: [author, ...prev.authors] }));
+      void refreshActivities();
+      return author;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const updateAuthor = useCallback(
-    (id: string, patch: Partial<AdminAuthor>) => {
-      setState((prev) => {
-        const target = prev.authors.find((a) => a.id === id);
-        if (!target) return prev;
-        return {
-          ...prev,
-          authors: prev.authors.map((a) => (a.id === id ? { ...a, ...patch } : a)),
-          activities: prependActivity(prev, {
-            type: "author_added",
-            title: "Updated author profile",
-            description: `Saved profile details for ${patch.name ?? target.name}.`,
-            href: `/admin/authors/${id}/edit`,
-          }),
-        };
-      });
+    async (id: string, patch: Partial<AdminAuthor>) => {
+      const { author } = await adminApi.updateAuthor(id, patch);
+      setState((prev) => ({
+        ...prev,
+        authors: prev.authors.map((a) => (a.id === id ? author : a)),
+      }));
+      void refreshActivities();
+      return author;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const deleteAuthor = useCallback(
-    (id: string) => {
-      setState((prev) => {
-        const target = prev.authors.find((a) => a.id === id);
-        if (!target) return prev;
-        return {
-          ...prev,
-          authors: prev.authors.filter((a) => a.id !== id),
-          activities: prependActivity(prev, {
-            type: "author_added",
-            title: "Removed author profile",
-            description: `Removed ${target.name} from active author directory.`,
-          }),
-        };
-      });
+    async (id: string) => {
+      await adminApi.deleteAuthor(id);
+      setState((prev) => ({
+        ...prev,
+        authors: prev.authors.filter((a) => a.id !== id),
+      }));
+      void refreshActivities();
     },
-    [prependActivity]
+    [refreshActivities]
   );
+
+  /* -------- Categories -------- */
 
   const getCategoryBySlug = useCallback(
     (slug: CategorySlug) => state.categories.find((c) => c.slug === slug),
@@ -417,234 +391,195 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const updateCategory = useCallback(
-    (slug: CategorySlug, patch: Partial<AdminCategory>) => {
-      setState((prev) => {
-        const target = prev.categories.find((c) => c.slug === slug);
-        if (!target) return prev;
-        return {
-          ...prev,
-          categories: prev.categories.map((c) =>
-            c.slug === slug ? { ...c, ...patch, updatedAt: new Date().toISOString() } : c
-          ),
-          activities: prependActivity(prev, {
-            type: "category_updated",
-            title: `Updated ${patch.name ?? target.name} category`,
-            description: `Category presentation and metadata updated.`,
-            href: "/admin/categories",
-          }),
-        };
-      });
+    async (slug: CategorySlug, patch: Partial<AdminCategory>) => {
+      const { category } = await adminApi.updateCategory(slug, patch);
+      setState((prev) => ({
+        ...prev,
+        categories: prev.categories.map((c) => (c.slug === slug ? category : c)),
+      }));
+      void refreshActivities();
+      return category;
     },
-    [prependActivity]
+    [refreshActivities]
   );
+
+  /* -------- Tags -------- */
 
   const createTag = useCallback(
-    (input: { name: string; slug?: string; description: string }) => {
-      const slug = slugify(input.slug || input.name);
-      const created: AdminTag = {
-        id: `tag-${Date.now().toString(36)}`,
-        name: input.name.trim(),
-        slug,
-        description: input.description.trim(),
+    async (input: { name: string; slug?: string; description: string }) => {
+      const { tag } = await adminApi.createTag(input);
+      const clean: AdminTag = {
+        id: tag.id,
+        name: tag.name,
+        slug: tag.slug,
+        description: tag.description,
       };
-      setState((prev) => ({
-        ...prev,
-        tags: [created, ...prev.tags],
-      }));
-      return created;
+      setState((prev) => ({ ...prev, tags: [...prev.tags, clean].sort((a, b) => a.name.localeCompare(b.name)) }));
+      return clean;
     },
     []
   );
 
-  const updateTag = useCallback((id: string, patch: Partial<AdminTag>) => {
-    setState((prev) => {
-      const oldTag = prev.tags.find((t) => t.id === id);
-      if (!oldTag) return prev;
-      const nextSlug = patch.slug ? slugify(patch.slug) : oldTag.slug;
-      return {
-        ...prev,
-        tags: prev.tags.map((t) =>
-          t.id === id ? { ...t, ...patch, slug: nextSlug } : t
-        ),
-        articles:
-          nextSlug !== oldTag.slug
-            ? prev.articles.map((a) => ({
-                ...a,
-                tags: a.tags.map((tg) => (tg === oldTag.slug ? nextSlug : tg)),
-              }))
-            : prev.articles,
-      };
-    });
-  }, []);
+  const updateTag = useCallback(async (id: string, patch: Partial<AdminTag>) => {
+    const oldTag = state.tags.find((t) => t.id === id);
+    const { tag } = await adminApi.updateTag(id, patch);
+    const clean: AdminTag = {
+      id: tag.id,
+      name: tag.name,
+      slug: tag.slug,
+      description: tag.description,
+    };
+    setState((prev) => ({
+      ...prev,
+      tags: prev.tags.map((t) => (t.id === id ? clean : t)),
+      articles:
+        oldTag && oldTag.slug !== clean.slug
+          ? prev.articles.map((a) => ({
+              ...a,
+              tags: a.tags.map((tg) => (tg === oldTag.slug ? clean.slug : tg)),
+            }))
+          : prev.articles,
+    }));
+    return clean;
+  }, [state.tags]);
 
-  const deleteTag = useCallback((id: string) => {
-    setState((prev) => {
-      const target = prev.tags.find((t) => t.id === id);
-      if (!target) return prev;
-      return {
-        ...prev,
-        tags: prev.tags.filter((t) => t.id !== id),
-        articles: prev.articles.map((a) => ({
-          ...a,
-          tags: a.tags.filter((tg) => tg !== target.slug),
-        })),
-      };
-    });
-  }, []);
+  const deleteTag = useCallback(async (id: string) => {
+    const target = state.tags.find((t) => t.id === id);
+    await adminApi.deleteTag(id);
+    setState((prev) => ({
+      ...prev,
+      tags: prev.tags.filter((t) => t.id !== id),
+      articles: target
+        ? prev.articles.map((a) => ({
+            ...a,
+            tags: a.tags.filter((tg) => tg !== target.slug),
+          }))
+        : prev.articles,
+    }));
+  }, [state.tags]);
 
-  const addMediaItem = useCallback(
-    (item: Omit<AdminMediaItem, "id" | "uploadedAt">) => {
-      const created: AdminMediaItem = {
-        ...item,
-        id: `med-${Date.now().toString(36)}`,
-        uploadedAt: new Date().toISOString(),
-      };
+  /* -------- Media -------- */
+
+  const registerUploadedMedia = useCallback(
+    (created: AdminMediaItem) => {
       setState((prev) => ({
         ...prev,
-        media: [created, ...prev.media],
-        activities: prependActivity(prev, {
-          type: "media_uploaded",
-          title: "Added media asset (demo)",
-          description: `Added '${created.filename}' (${created.sizeLabel}) to Media Library.`,
-          href: "/admin/media",
-        }),
-      }));
-      return created;
-    },
-    [prependActivity]
-  );
-
-  const updateMediaItem = useCallback(
-    (id: string, patch: Partial<AdminMediaItem>) => {
-      setState((prev) => ({
-        ...prev,
-        media: prev.media.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+        media: [created, ...prev.media.filter((m) => m.id !== created.id)],
       }));
     },
     []
   );
 
-  const deleteMediaItem = useCallback((id: string) => {
+  const updateMediaItem = useCallback(async (id: string, patch: Partial<AdminMediaItem>) => {
+    const updated = await updateMediaAsset(id, {
+      alt: patch.alt,
+      caption: patch.caption,
+      folder: patch.folder,
+    });
+    setState((prev) => ({
+      ...prev,
+      media: prev.media.map((m) => (m.id === id ? updated : m)),
+    }));
+  }, []);
+
+  const deleteMediaItem = useCallback(async (id: string): Promise<DeleteMediaResponse> => {
+    const result = await deleteMediaAsset(id);
     setState((prev) => ({
       ...prev,
       media: prev.media.filter((m) => m.id !== id),
     }));
+    return result;
   }, []);
 
+  /* -------- Homepage -------- */
+
   const updateHomepageConfig = useCallback(
-    (next: HomepageConfig) => {
+    async (next: HomepageConfig) => {
+      const { config } = await adminApi.saveHomepageConfig(next);
       setState((prev) => ({
         ...prev,
-        homepageConfig: next,
-        activities: prependActivity(prev, {
-          type: "homepage_updated",
-          title: "Updated homepage curation",
-          description: "Saved hero sequence, trending items, and section layout order.",
-          href: "/admin/homepage",
-        }),
+        homepageConfig: config,
+        articles: prev.articles.map((a) => ({
+          ...a,
+          featured: config.heroItems.some((h) => h.enabled && h.articleId === a.id),
+        })),
       }));
+      void refreshActivities();
+      return config;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
+  /* -------- Live Blogs -------- */
+
   const createLiveBlog = useCallback(
-    (input: Omit<AdminLiveBlog, "id" | "updates">) => {
-      const created: AdminLiveBlog = {
-        ...input,
-        id: `lb-${Date.now().toString(36)}`,
-        updates: [
-          {
-            id: `lbu-${Date.now().toString(36)}`,
-            title: "Coverage desk opened",
-            body: input.summary,
-            timestamp: new Date().toISOString(),
-          },
-        ],
-      };
-      setState((prev) => ({
-        ...prev,
-        liveBlogs: [created, ...prev.liveBlogs],
-        activities: prependActivity(prev, {
-          type: "live_blog_updated",
-          title: "Created live blog stream",
-          description: `Started '${created.title}'.`,
-          href: "/admin/live-blogs",
-        }),
-      }));
-      return created;
+    async (input: Omit<AdminLiveBlog, "id" | "updates">) => {
+      const { liveBlog } = await adminApi.createLiveBlog(input);
+      setState((prev) => ({ ...prev, liveBlogs: [liveBlog, ...prev.liveBlogs] }));
+      void refreshActivities();
+      return liveBlog;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const updateLiveBlog = useCallback(
-    (id: string, patch: Partial<AdminLiveBlog>) => {
-      setState((prev) => {
-        const target = prev.liveBlogs.find((b) => b.id === id);
-        if (!target) return prev;
-        return {
-          ...prev,
-          liveBlogs: prev.liveBlogs.map((b) => (b.id === id ? { ...b, ...patch } : b)),
-          activities: prependActivity(prev, {
-            type: "live_blog_updated",
-            title:
-              patch.status === "ended"
-                ? "Marked live blog as ended"
-                : patch.status === "live"
-                  ? "Reopened live blog stream"
-                  : "Updated live blog settings",
-            description: `'${patch.title ?? target.title}' updated.`,
-            href: "/admin/live-blogs",
-          }),
-        };
-      });
+    async (id: string, patch: Partial<AdminLiveBlog>) => {
+      const { liveBlog } = await adminApi.updateLiveBlog(id, patch);
+      setState((prev) => ({
+        ...prev,
+        liveBlogs: prev.liveBlogs.map((b) => (b.id === id ? liveBlog : b)),
+      }));
+      void refreshActivities();
+      return liveBlog;
     },
-    [prependActivity]
+    [refreshActivities]
+  );
+
+  const deleteLiveBlog = useCallback(
+    async (id: string) => {
+      await adminApi.deleteLiveBlog(id);
+      setState((prev) => ({
+        ...prev,
+        liveBlogs: prev.liveBlogs.filter((b) => b.id !== id),
+      }));
+      void refreshActivities();
+    },
+    [refreshActivities]
   );
 
   const addLiveUpdate = useCallback(
-    (blogId: string, update: Omit<AdminLiveUpdate, "id">) => {
-      setState((prev) => {
-        const target = prev.liveBlogs.find((b) => b.id === blogId);
-        if (!target) return prev;
-        const entry: AdminLiveUpdate = {
-          ...update,
-          id: `lbu-${Date.now().toString(36)}`,
-        };
-        return {
-          ...prev,
-          liveBlogs: prev.liveBlogs.map((b) =>
-            b.id === blogId ? { ...b, updates: [entry, ...b.updates] } : b
-          ),
-          activities: prependActivity(prev, {
-            type: "live_blog_updated",
-            title: "Posted live blog update",
-            description: `'${entry.title}' added to ${target.title}.`,
-            href: "/admin/live-blogs",
-          }),
-        };
-      });
+    async (blogId: string, update: Omit<AdminLiveUpdate, "id">) => {
+      const { update: created } = await adminApi.addLiveUpdate(blogId, update);
+      setState((prev) => ({
+        ...prev,
+        liveBlogs: prev.liveBlogs.map((b) =>
+          b.id === blogId ? { ...b, updates: [created, ...b.updates] } : b
+        ),
+      }));
+      void refreshActivities();
+      return created;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const editLiveUpdate = useCallback(
-    (blogId: string, updateId: string, patch: Partial<AdminLiveUpdate>) => {
+    async (blogId: string, updateId: string, patch: Partial<AdminLiveUpdate>) => {
+      const { update } = await adminApi.editLiveUpdate(blogId, updateId, patch);
       setState((prev) => ({
         ...prev,
         liveBlogs: prev.liveBlogs.map((b) =>
           b.id === blogId
-            ? {
-                ...b,
-                updates: b.updates.map((u) => (u.id === updateId ? { ...u, ...patch } : u)),
-              }
+            ? { ...b, updates: b.updates.map((u) => (u.id === updateId ? update : u)) }
             : b
         ),
       }));
+      return update;
     },
     []
   );
 
-  const deleteLiveUpdate = useCallback((blogId: string, updateId: string) => {
+  const deleteLiveUpdate = useCallback(async (blogId: string, updateId: string) => {
+    await adminApi.deleteLiveUpdate(blogId, updateId);
     setState((prev) => ({
       ...prev,
       liveBlogs: prev.liveBlogs.map((b) =>
@@ -656,140 +591,119 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const reorderLiveUpdate = useCallback(
-    (blogId: string, updateId: string, direction: "up" | "down") => {
+    async (blogId: string, updateId: string, direction: "up" | "down") => {
+      const { updates } = await adminApi.reorderLiveUpdate(blogId, updateId, direction);
       setState((prev) => ({
         ...prev,
-        liveBlogs: prev.liveBlogs.map((b) => {
-          if (b.id !== blogId) return b;
-          const idx = b.updates.findIndex((u) => u.id === updateId);
-          if (idx === -1) return b;
-          const nextIdx = direction === "up" ? idx - 1 : idx + 1;
-          if (nextIdx < 0 || nextIdx >= b.updates.length) return b;
-          const copy = [...b.updates];
-          const [moved] = copy.splice(idx, 1);
-          copy.splice(nextIdx, 0, moved);
-          return { ...b, updates: copy };
-        }),
+        liveBlogs: prev.liveBlogs.map((b) => (b.id === blogId ? { ...b, updates } : b)),
       }));
     },
     []
   );
+
+  /* -------- Newsletter Subscribers -------- */
 
   const addSubscriber = useCallback(
-    (input: { email: string; name: string; source: NewsletterSubscriber["source"] }) => {
-      const created: NewsletterSubscriber = {
-        id: `sub-${Date.now().toString(36)}`,
-        email: input.email.trim().toLowerCase(),
-        name: input.name.trim() || "Reader",
-        source: input.source,
-        subscribedAt: new Date().toISOString(),
-        status: "active",
-      };
+    async (input: { email: string; name: string; source: NewsletterSubscriber["source"] }) => {
+      const { subscriber } = await adminApi.createSubscriber(input);
       setState((prev) => ({
         ...prev,
-        subscribers: [created, ...prev.subscribers],
+        subscribers: [subscriber, ...prev.subscribers],
       }));
+      return subscriber;
     },
     []
   );
 
-  const toggleSubscriberStatus = useCallback((id: string) => {
+  const toggleSubscriberStatus = useCallback(
+    async (id: string) => {
+      const target = state.subscribers.find((s) => s.id === id);
+      if (!target) throw new Error("Subscriber not found.");
+      const nextStatus = target.status === "active" ? "unsubscribed" : "active";
+      const { subscriber } = await adminApi.updateSubscriber(id, { status: nextStatus });
+      setState((prev) => ({
+        ...prev,
+        subscribers: prev.subscribers.map((s) => (s.id === id ? subscriber : s)),
+      }));
+      return subscriber;
+    },
+    [state.subscribers]
+  );
+
+  const deleteSubscriber = useCallback(async (id: string) => {
+    await adminApi.deleteSubscriber(id);
     setState((prev) => ({
       ...prev,
-      subscribers: prev.subscribers.map((s) =>
-        s.id === id
-          ? { ...s, status: s.status === "active" ? "unsubscribed" : "active" }
-          : s
-      ),
+      subscribers: prev.subscribers.filter((s) => s.id !== id),
     }));
   }, []);
 
+  /* -------- SEO, Settings, Team -------- */
+
   const updateSeoConfig = useCallback(
-    (next: SeoConfig) => {
-      setState((prev) => ({
-        ...prev,
-        seoConfig: next,
-        activities: prependActivity(prev, {
-          type: "settings_updated",
-          title: "Updated SEO configuration",
-          description: "Saved global metadata, canonical defaults, and Open Graph settings.",
-          href: "/admin/seo",
-        }),
-      }));
+    async (next: SeoConfig) => {
+      const { config } = await adminApi.saveSeoConfig(next);
+      setState((prev) => ({ ...prev, seoConfig: config }));
+      void refreshActivities();
+      return config;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const updateSiteSettings = useCallback(
-    (next: SiteSettings) => {
-      setState((prev) => ({
-        ...prev,
-        siteSettings: next,
-        activities: prependActivity(prev, {
-          type: "settings_updated",
-          title: "Updated publication settings",
-          description: "Saved workspace general, branding, or security configuration.",
-          href: "/admin/settings",
-        }),
-      }));
+    async (next: SiteSettings) => {
+      const { settings } = await adminApi.saveSiteSettings(next);
+      setState((prev) => ({ ...prev, siteSettings: settings }));
+      void refreshActivities();
+      return settings;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
   const inviteTeamMember = useCallback(
-    (input: { name: string; email: string; role: TeamRole; department: string }) => {
-      const invited: TeamMember = {
-        id: `tm-${Date.now().toString(36)}`,
-        name: input.name.trim(),
-        email: input.email.trim().toLowerCase(),
-        role: input.role,
-        avatar: "",
-        department: input.department.trim() || "Editorial",
-        status: "invited",
-        lastActive: new Date().toISOString(),
-      };
-      setState((prev) => ({
-        ...prev,
-        teamMembers: [...prev.teamMembers, invited],
-        activities: prependActivity(prev, {
-          type: "settings_updated",
-          title: "Invited editorial team member",
-          description: `Sent demo invitation to ${invited.name} (${invited.role}).`,
-          href: "/admin/team",
-        }),
-      }));
+    async (input: { name: string; email: string; role: TeamRole; department: string }) => {
+      const { member } = await adminApi.inviteTeamMember(input);
+      setState((prev) => ({ ...prev, teamMembers: [...prev.teamMembers, member] }));
+      void refreshActivities();
+      return member;
     },
-    [prependActivity]
+    [refreshActivities]
   );
 
-  const updateTeamMemberRole = useCallback((id: string, role: TeamRole) => {
+  const updateTeamMemberRole = useCallback(async (id: string, role: TeamRole) => {
+    const { member } = await adminApi.updateTeamMember(id, { role });
     setState((prev) => ({
       ...prev,
-      teamMembers: prev.teamMembers.map((m) => (m.id === id ? { ...m, role } : m)),
+      teamMembers: prev.teamMembers.map((m) => (m.id === id ? member : m)),
     }));
+    return member;
   }, []);
 
-  const removeTeamMember = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      teamMembers: prev.teamMembers.filter((m) => m.id !== id),
-    }));
-  }, []);
-
-  const resetDemoState = useCallback(() => {
-    try {
-      window.sessionStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-    setState(getDefaultState());
-  }, []);
+  const removeTeamMember = useCallback(
+    async (id: string) => {
+      await adminApi.removeTeamMember(id);
+      setState((prev) => ({
+        ...prev,
+        teamMembers: prev.teamMembers.filter((m) => m.id !== id),
+      }));
+      void refreshActivities();
+    },
+    [refreshActivities]
+  );
 
   return (
     <AdminStoreContext.Provider
       value={{
         ...state,
         hydrated,
+        storeLoading,
+        storeError,
+        mediaLoading,
+        mediaError,
+        cdnConfigured,
+        refreshAll,
+        refreshMedia,
+        refreshActivities,
         getArticleById,
         createArticle,
         updateArticle,
@@ -805,24 +719,25 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
         createTag,
         updateTag,
         deleteTag,
-        addMediaItem,
+        registerUploadedMedia,
         updateMediaItem,
         deleteMediaItem,
         updateHomepageConfig,
         createLiveBlog,
         updateLiveBlog,
+        deleteLiveBlog,
         addLiveUpdate,
         editLiveUpdate,
         deleteLiveUpdate,
         reorderLiveUpdate,
         addSubscriber,
         toggleSubscriberStatus,
+        deleteSubscriber,
         updateSeoConfig,
         updateSiteSettings,
         inviteTeamMember,
         updateTeamMemberRole,
         removeTeamMember,
-        resetDemoState,
       }}
     >
       {children}
@@ -830,10 +745,10 @@ export function AdminStoreProvider({ children }: { children: ReactNode }) {
   );
 }
 
-export function useAdminStore() {
+export function useAdminStore(): AdminStoreContextValue {
   const ctx = useContext(AdminStoreContext);
   if (!ctx) {
-    throw new Error("useAdminStore must be used within AdminStoreProvider");
+    throw new Error("useAdminStore must be used inside AdminStoreProvider");
   }
   return ctx;
 }

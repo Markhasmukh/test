@@ -1,4 +1,5 @@
 import { getPool } from "../db.ts";
+import { resolveDbImageUrl } from "./media-url.ts";
 type LiveBlog = {
   slug: string;
   title: string;
@@ -49,7 +50,7 @@ export async function listRecentLiveBlogs(limit = 5): Promise<LiveBlogSummary[]>
     categorySlug: row.category_slug as string,
     status: row.status as "live" | "ended",
     startedAt: new Date(row.started_at as Date).toISOString(),
-    image: row.image as string | null,
+    image: resolveDbImageUrl(row.image as string | null),
     imageAlt: row.image_alt as string | null,
     lastUpdatedAt: row.last_updated_at ? new Date(row.last_updated_at as Date).toISOString() : null,
   }));
@@ -94,7 +95,7 @@ export async function getLiveBlogBySlug(slug: string): Promise<(LiveBlog & { cat
     slug: row.slug as string, title: row.title as string, summary: row.summary as string,
     status: row.status as "live" | "ended",
     startedAt: new Date(row.started_at as Date).toISOString(),
-    image: row.image as string, imageAlt: row.image_alt as string,
+    image: resolveDbImageUrl(row.image as string) ?? "", imageAlt: row.image_alt as string,
     categorySlug: row.category_slug as LiveBlog["categorySlug"], updates,
   };
 }

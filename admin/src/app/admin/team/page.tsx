@@ -37,17 +37,25 @@ export default function TeamPermissionsPage() {
   const [department, setDepartment] = useState("Editorial");
   const [removeTarget, setRemoveTarget] = useState<TeamMember | null>(null);
 
-  function handleInvite(e: React.FormEvent) {
+  async function handleInvite(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim() || !email.includes("@")) return;
-    inviteTeamMember({ name, email, role, department });
-    setInviteOpen(false);
-    setName("");
-    setEmail("");
-    showToast({
-      title: "Team invitation sent (Demo)",
-      description: `Added ${name} as ${role} in local demo roster.`,
-    });
+    try {
+      const created = await inviteTeamMember({ name: name.trim(), email: email.trim(), role, department: department.trim() || "Editorial" });
+      setInviteOpen(false);
+      setName("");
+      setEmail("");
+      showToast({
+        title: "Team member added",
+        description: `Added ${created.name} as ${created.role}.`,
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not add team member",
+        description: error instanceof Error ? error.message : "Request failed.",
+        variant: "error",
+      });
+    }
   }
 
   return (
@@ -56,7 +64,7 @@ export default function TeamPermissionsPage() {
         eyebrow="Access Governance"
         eyebrowColor="#12A594"
         title="Team & Permissions"
-        description="Manage editorial staff roles, invitations, and role-based publishing capabilities (frontend demonstration)."
+        description="Manage editorial staff roles, invitations, and role-based publishing capabilities."
         statsStrip={[
           { label: "Team Members", value: teamMembers.length, dotColor: "#12A594" },
           {
@@ -85,7 +93,7 @@ export default function TeamPermissionsPage() {
               Newsroom Roster ({teamMembers.length})
             </h2>
             <p className="text-[12px] text-[#6C7E7C]">
-              Update roles inline or revoke demo workspace access
+              Update roles inline or remove members from the database roster
             </p>
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-[#E3ECEB] px-3 py-1 text-[11px] font-bold text-[#3D5251]">
@@ -133,11 +141,20 @@ export default function TeamPermissionsPage() {
                       value={member.role}
                       onChange={(e) => {
                         const nextRole = e.target.value as TeamRole;
-                        updateTeamMemberRole(member.id, nextRole);
-                        showToast({
-                          title: "Role updated (Demo)",
-                          description: `${member.name} is now ${nextRole}.`,
-                        });
+                        void updateTeamMemberRole(member.id, nextRole)
+                          .then(() => {
+                            showToast({
+                              title: "Role updated",
+                              description: `${member.name} is now ${nextRole}.`,
+                            });
+                          })
+                          .catch((error) => {
+                            showToast({
+                              title: "Could not update role",
+                              description: error instanceof Error ? error.message : "Request failed.",
+                              variant: "error",
+                            });
+                          });
                       }}
                       className="h-9 rounded-full bg-[#E3ECEB] px-3.5 text-[12px] font-bold text-[#243332] focus:outline-none cursor-pointer"
                     >
@@ -157,7 +174,10 @@ export default function TeamPermissionsPage() {
                   <td className="px-5 py-3 text-right">
                     <button
                       type="button"
-                      disabled={member.id === "tm-01"}
+                      disabled={
+                        member.role === "Admin" &&
+                        teamMembers.filter((m) => m.role === "Admin").length <= 1
+                      }
                       onClick={() => setRemoveTarget(member)}
                       aria-label={`Remove ${member.name}`}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#E3ECEB] text-[#566A68] hover:bg-[#FBECE9] hover:text-[#C95D4E] disabled:opacity-30 cursor-pointer"
@@ -179,7 +199,7 @@ export default function TeamPermissionsPage() {
             Role Permission Matrix
           </h2>
           <p className="text-[12px] text-[#6C7E7C]">
-            Editorial capability boundaries by publication role (demonstration reference)
+            Editorial capability reference by publication role
           </p>
         </div>
         <div className="overflow-x-auto admin-scrollbar">
@@ -238,7 +258,7 @@ export default function TeamPermissionsPage() {
           >
             <div className="flex items-center justify-between border-b border-dashed border-[#CEDCDA] pb-3">
               <h2 className="text-[16px] font-bold text-[#243332]">
-                Invite Newsroom Member (Demo)
+                Add Newsroom Member
               </h2>
               <button
                 type="button"
@@ -308,7 +328,7 @@ export default function TeamPermissionsPage() {
                   type="submit"
                   className="h-9 rounded-full bg-[#D49E35] px-5 text-[12.5px] font-bold text-white hover:bg-[#BA8726] cursor-pointer"
                 >
-                  Send Demo Invite
+                  Add Member
                 </button>
               </div>
             </form>
@@ -321,15 +341,25 @@ export default function TeamPermissionsPage() {
         onClose={() => setRemoveTarget(null)}
         onConfirm={() => {
           if (!removeTarget) return;
-          removeTeamMember(removeTarget.id);
-          showToast({
-            title: "Team member removed",
-            description: `${removeTarget.name} removed from demo roster.`,
-            variant: "info",
-          });
+          const target = removeTarget;
+          void removeTeamMember(target.id)
+            .then(() => {
+              showToast({
+                title: "Team member removed",
+                description: `${target.name} removed from roster.`,
+                variant: "info",
+              });
+            })
+            .catch((error) => {
+              showToast({
+                title: "Could not remove member",
+                description: error instanceof Error ? error.message : "Delete failed.",
+                variant: "error",
+              });
+            });
         }}
         title="Remove team member?"
-        description="Removes this user from the local demo team list."
+        description="Removes this member from the PostgreSQL team roster."
         confirmLabel="Remove Member"
         variant="danger"
       />

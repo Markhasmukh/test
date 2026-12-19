@@ -80,8 +80,8 @@ if (process.env.DB_ENVIRONMENT === "production") {
   }
 }
 
-const connectionString = process.env.DATABASE_MIGRATION_URL;
-if (!connectionString) throw new Error("Set DATABASE_MIGRATION_URL to the database you intend to seed.");
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error("Set DATABASE_URL to the database you intend to seed.");
 const client = new Client({ connectionString, application_name: "klientyora-category-seed", ssl: process.env.DB_SSL_MODE === "require" ? { rejectUnauthorized: true } : undefined });
 
 try {

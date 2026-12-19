@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import {
   ArrowDown,
@@ -30,6 +30,7 @@ function moveItem<T>(arr: T[], idx: number, dir: "up" | "down"): T[] {
 
 export default function HomepageManagementPage() {
   const {
+    hydrated,
     homepageConfig,
     articles,
     categories,
@@ -40,8 +41,17 @@ export default function HomepageManagementPage() {
   const [config, setConfig] = useState<HomepageConfig>(() =>
     structuredClone(homepageConfig)
   );
+  const [synced, setSynced] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [addHeroId, setAddHeroId] = useState("");
   const [addTrendId, setAddTrendId] = useState("");
+
+  useEffect(() => {
+    if (hydrated && !synced) {
+      setConfig(structuredClone(homepageConfig));
+      setSynced(true);
+    }
+  }, [hydrated, synced, homepageConfig]);
 
   const publishedArticles = articles.filter((a) => a.status === "published");
 
@@ -53,13 +63,25 @@ export default function HomepageManagementPage() {
     return categories.find((c) => c.slug === slug);
   }
 
-  function handleSave() {
-    updateHomepageConfig(config);
-    showToast({
-      title: "Homepage configuration saved (Demo)",
-      description:
-        "Hero slides, trending ranking, category sections, and newsletter banner updated.",
-    });
+  async function handleSave() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await updateHomepageConfig(config);
+      showToast({
+        title: "Homepage configuration saved",
+        description:
+          "Hero slides, trending ranking, category sections, and newsletter banner saved to PostgreSQL.",
+      });
+    } catch (error) {
+      showToast({
+        title: "Could not save homepage layout",
+        description: error instanceof Error ? error.message : "Save failed.",
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   const activeHeroArticles = config.heroItems
@@ -91,11 +113,12 @@ export default function HomepageManagementPage() {
         actions={
           <button
             type="button"
+            disabled={saving}
             onClick={handleSave}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] cursor-pointer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#D49E35] px-5 text-[12px] font-bold uppercase tracking-wider text-white shadow-sm hover:bg-[#BA8726] disabled:opacity-60 cursor-pointer"
           >
             <Save className="h-4 w-4" aria-hidden="true" />
-            <span>Save Homepage Layout</span>
+            <span>{saving ? "Saving..." : "Save Homepage Layout"}</span>
           </button>
         }
       />
@@ -170,13 +193,15 @@ export default function HomepageManagementPage() {
                         {idx + 1}
                       </span>
                       <div className="relative h-10 w-16 shrink-0 overflow-hidden rounded-[10px] bg-[#E3ECEB]">
-                        <Image
-                          src={art.featuredImage}
-                          alt={art.title}
-                          fill
-                          sizes="80px"
-                          className="object-cover"
-                        />
+                        {art.featuredImage && (
+                          <Image
+                            src={art.featuredImage}
+                            alt={art.title}
+                            fill
+                            sizes="80px"
+                            className="object-cover"
+                          />
+                        )}
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-[13px] font-bold text-[#243332]">
@@ -763,13 +788,15 @@ export default function HomepageManagementPage() {
                   {activeHeroArticles[0] ? (
                     <>
                       <div className="relative aspect-[16/9] overflow-hidden rounded-lg bg-slate-900">
-                        <Image
-                          src={activeHeroArticles[0].featuredImage}
-                          alt={activeHeroArticles[0].title}
-                          fill
-                          sizes="260px"
-                          className="object-cover"
-                        />
+                        {activeHeroArticles[0].featuredImage && (
+                          <Image
+                            src={activeHeroArticles[0].featuredImage}
+                            alt={activeHeroArticles[0].title}
+                            fill
+                            sizes="260px"
+                            className="object-cover"
+                          />
+                        )}
                         <span className="absolute bottom-1.5 right-1.5 rounded bg-black/60 px-1.5 py-0.5 text-[9px] font-bold text-white">
                           1/{activeHeroArticles.length}
                         </span>

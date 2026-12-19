@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { connection } from "next/server";
 import { contentSource } from "@/lib/content-source";
 import { backendGetOptional } from "@/lib/backend-api";
+import { resolveCdnImageUrl } from "@/lib/media-url";
 
 interface LivePageProps {
   params: Promise<{ slug: string }>;
@@ -71,6 +72,8 @@ export default async function LiveBlogPage({ params }: LivePageProps) {
     ? [...blog.updates].sort((a, b) => b.time.localeCompare(a.time))
     : sortedUpdates(blog);
   const updatedAt = databaseMode ? (updates[0]?.time ?? blog.startedAt) : lastUpdatedAt(blog);
+
+  const resolvedBlogImage = resolveCdnImageUrl(blog.image);
 
   return (
     <>
@@ -121,9 +124,11 @@ export default async function LiveBlogPage({ params }: LivePageProps) {
           </p>
         </header>
 
-        <div className="relative mt-6 aspect-[16/9] w-full overflow-hidden rounded-lg border-2 border-ink bg-slate-900">
-          <Image src={blog.image} alt={blog.imageAlt} fill priority sizes="(max-width: 900px) 100vw, 900px" className="object-cover" />
-        </div>
+        {resolvedBlogImage && (
+          <div className="relative mt-6 aspect-[16/9] w-full overflow-hidden rounded-lg border-2 border-ink bg-slate-900">
+            <Image src={resolvedBlogImage} alt={blog.imageAlt} fill priority sizes="(max-width: 900px) 100vw, 900px" className="object-cover" />
+          </div>
+        )}
 
         {/* Timeline of updates, newest first */}
         <ol className="relative mt-10 border-l-2 border-dotted border-ink/40 pl-6 sm:pl-8">

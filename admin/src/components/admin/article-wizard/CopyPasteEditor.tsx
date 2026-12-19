@@ -47,7 +47,8 @@ import {
 } from "lucide-react";
 import { ImagePickerModal } from "@/components/admin/ImagePicker";
 import { useAdminStore } from "@/context/AdminStoreContext";
-import type { ArticleBlock, MediaFormat } from "@/types/admin";
+import { dataUrlToPngFile, uploadMediaFile } from "@/lib/media-client";
+import type { ArticleBlock } from "@/types/admin";
 import { cn, estimateReadingMinutes } from "@/lib/utils";
 import {
   EditorContextMenu,
@@ -367,7 +368,7 @@ export function CopyPasteEditor({
   onChangeBlocks,
   onSwitchToStructured,
 }: CopyPasteEditorProps) {
-  const { addMediaItem } = useAdminStore();
+  const { registerUploadedMedia } = useAdminStore();
   const editorRef = useRef<HTMLDivElement | null>(null);
   const paperRef = useRef<HTMLDivElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
@@ -1148,10 +1149,68 @@ export function CopyPasteEditor({
     syncBlocksFromDom();
   }
 
+  function extensionForImageMime(mime: string): string {
+    const clean = mime.split(";")[0]!.trim().toLowerCase();
+    if (clean === "image/jpeg") return "jpg";
+    if (clean === "image/webp") return "webp";
+    if (clean === "image/avif") return "avif";
+    if (clean === "image/gif") return "gif";
+    return "png";
+  }
+
+  async function uploadAndInsertEditorImage(
+    file: File,
+    altFallback: string,
+    captionFallback = "",
+    encodingPreference: "auto" | "lossless" = "auto"
+  ) {
+    try {
+      showClipboardNotice(`Optimizing '${file.name}' to AVIF and uploading...`);
+      const created = await uploadMediaFile(file, {
+        alt: altFallback,
+        caption: captionFallback,
+        folder: "articles",
+        uploadedBy: "Editorial Studio",
+        encodingPreference,
+      });
+      registerUploadedMedia(created);
+      if (
+        imagePickerModeRef.current === "replace" &&
+        selectedImageRef.current &&
+        editorRef.current?.contains(selectedImageRef.current)
+      ) {
+        selectedImageRef.current.setAttribute("src", created.url);
+        selectedImageRef.current.setAttribute("alt", created.alt || altFallback);
+        syncBlocksFromDom();
+        syncSelectedImageMeta(selectedImageRef.current);
+      } else {
+        insertImageFigure(created.url, created.alt || altFallback, created.caption || captionFallback);
+      }
+      imagePickerModeRef.current = "insert";
+      showClipboardNotice(`Uploaded AVIF (${created.sizeLabel}, ${created.width}×${created.height}).`);
+    } catch (error) {
+      showClipboardNotice(
+        error instanceof Error ? error.message : "Image upload failed."
+      );
+    }
+  }
+
   function handlePaste(e: React.ClipboardEvent<HTMLDivElement>) {
     e.preventDefault();
+    const imageFile = Array.from(e.clipboardData.files ?? []).find((f) =>
+      f.type.startsWith("image/")
+    );
     const htmlData = e.clipboardData.getData("text/html");
     const plainData = e.clipboardData.getData("text/plain");
+
+    if (imageFile && (!htmlData || !htmlData.trim())) {
+      const ext = extensionForImageMime(imageFile.type);
+      const namedFile = imageFile.name && /\.[A-Za-z0-9]+$/.test(imageFile.name)
+        ? imageFile
+        : new File([imageFile], `pasted-${Date.now()}.${ext}`, { type: imageFile.type || "image/png" });
+      void uploadAndInsertEditorImage(namedFile, "Pasted image");
+      return;
+    }
 
     let cleanHtml = "";
     if (htmlData && htmlData.trim()) {
@@ -1766,20 +1825,13 @@ export function CopyPasteEditor({
           const imgType = item.types.find((t) => t.startsWith("image/"));
           if (imgType) {
             const blob = await item.getType(imgType);
-            const dataUri = await new Promise<string>((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result ?? ""));
-              reader.onerror = () => resolve("");
-              reader.readAsDataURL(blob);
+            const ext = extensionForImageMime(imgType);
+            const file = new File([blob], `pasted-${Date.now()}.${ext}`, {
+              type: imgType,
             });
-            const cleanImg = sanitizeRichHtml(
-              `<figure><img src="${dataUri}" alt="Pasted image" /></figure>`
-            );
-            if (cleanImg) {
-              restoreContextRange();
-              insertHtmlAtSelection(cleanImg);
-              return;
-            }
+            restoreContextRange();
+            await uploadAndInsertEditorImage(file, "Pasted image");
+            return;
           }
           if (item.types.includes("text/plain")) {
             const blob = await item.getType("text/plain");
@@ -2054,15 +2106,29 @@ export function CopyPasteEditor({
     setCropModalSrc(src);
   }
 
-  function handleApplyCropDataUrl(croppedDataUrl: string) {
+  async function handleApplyCropDataUrl(croppedDataUrl: string) {
     const img = cropTargetImgRef.current;
     if (!img || !editorRef.current?.contains(img)) return;
-    img.setAttribute("src", croppedDataUrl);
-    img.style.removeProperty("width");
-    syncBlocksFromDom();
-    window.setTimeout(() => {
-      syncSelectedImageMeta(img);
-    }, 30);
+    try {
+      const file = await dataUrlToPngFile(croppedDataUrl, `crop-${Date.now()}.png`);
+      const created = await uploadMediaFile(file, {
+        alt: img.getAttribute("alt") ?? "Cropped image",
+        folder: "articles",
+        uploadedBy: "Editorial Studio",
+      });
+      registerUploadedMedia(created);
+      img.setAttribute("src", created.url);
+      img.style.removeProperty("width");
+      syncBlocksFromDom();
+      window.setTimeout(() => {
+        syncSelectedImageMeta(img);
+      }, 30);
+      showClipboardNotice(`Cropped AVIF uploaded (${created.sizeLabel}).`);
+    } catch (error) {
+      showClipboardNotice(
+        error instanceof Error ? error.message : "Could not upload cropped image."
+      );
+    }
   }
 
   function handleImageFileUploadChange(
@@ -2071,51 +2137,8 @@ export function CopyPasteEditor({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-
-    const ext = file.name.split(".").pop()?.toUpperCase();
-    const format: MediaFormat =
-      ext === "JPG" || ext === "JPEG"
-        ? "JPG"
-        : ext === "WEBP"
-          ? "WEBP"
-          : ext === "SVG"
-            ? "SVG"
-            : "PNG";
-    const sizeLabel = `${Math.max(1, Math.round(file.size / 1024))} KB`;
     const baseName = file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " ");
-
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result !== "string") return;
-      const created = addMediaItem({
-        filename: file.name,
-        url: reader.result,
-        alt: baseName,
-        caption: "",
-        width: 1280,
-        height: 720,
-        sizeBytes: file.size,
-        sizeLabel,
-        format,
-        folder: "uploads",
-        uploadedBy: "Editorial Studio",
-      });
-
-      if (
-        imagePickerModeRef.current === "replace" &&
-        selectedImageRef.current &&
-        editorRef.current?.contains(selectedImageRef.current)
-      ) {
-        selectedImageRef.current.setAttribute("src", created.url);
-        selectedImageRef.current.setAttribute("alt", created.alt);
-        syncBlocksFromDom();
-        syncSelectedImageMeta(selectedImageRef.current);
-      } else {
-        insertImageFigure(created.url, created.alt, "");
-      }
-      imagePickerModeRef.current = "insert";
-    };
-    reader.readAsDataURL(file);
+    void uploadAndInsertEditorImage(file, baseName || "Article image");
   }
 
   function handleInsertOnlinePicture(e: React.FormEvent) {
@@ -2173,23 +2196,16 @@ export function CopyPasteEditor({
         track.stop();
       }
 
-      const dataUrl = canvas.toDataURL("image/png");
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob(resolve, "image/png")
+      );
+      if (!blob) {
+        showClipboardNotice("Could not capture screenshot image.");
+        return;
+      }
       const filename = `screenshot-${Date.now()}.png`;
-      addMediaItem({
-        filename,
-        url: dataUrl,
-        alt: "Article screenshot",
-        caption: "",
-        width: w,
-        height: h,
-        sizeBytes: Math.round(dataUrl.length * 0.75),
-        sizeLabel: `${Math.max(1, Math.round((dataUrl.length * 0.75) / 1024))} KB`,
-        format: "PNG",
-        folder: "uploads",
-        uploadedBy: "Editorial Studio",
-      });
-
-      insertImageFigure(dataUrl, "Article screenshot", "");
+      const file = new File([blob], filename, { type: "image/png" });
+      await uploadAndInsertEditorImage(file, "Article screenshot", "", "lossless");
     } catch {
       showClipboardNotice(
         "Screenshot capture was cancelled — or press Win+Shift+S and Ctrl+V to paste directly."
@@ -3370,7 +3386,7 @@ export function CopyPasteEditor({
           <input
             ref={imageUploadInputRef}
             type="file"
-            accept="image/*"
+            accept=".jpg,.jpeg,.png,.webp,.avif,.gif,image/jpeg,image/png,image/webp,image/avif,image/gif"
             onChange={handleImageFileUploadChange}
             className="hidden"
           />
@@ -3980,21 +3996,15 @@ export function CopyPasteEditor({
       <InsertChartModal
         open={chartModalOpen}
         onClose={() => setChartModalOpen(false)}
-        onInsertChart={(dataUrl, title) => {
-          addMediaItem({
-            filename: `chart-${Date.now()}.png`,
-            url: dataUrl,
-            alt: title,
-            caption: title,
-            width: 900,
-            height: 460,
-            sizeBytes: Math.round(dataUrl.length * 0.75),
-            sizeLabel: `${Math.max(1, Math.round((dataUrl.length * 0.75) / 1024))} KB`,
-            format: "PNG",
-            folder: "uploads",
-            uploadedBy: "Editorial Studio",
-          });
-          insertImageFigure(dataUrl, title, title);
+        onInsertChart={async (dataUrl, title) => {
+          try {
+            const file = await dataUrlToPngFile(dataUrl, `chart-${Date.now()}.png`);
+            await uploadAndInsertEditorImage(file, title, title, "lossless");
+          } catch (error) {
+            showClipboardNotice(
+              error instanceof Error ? error.message : "Chart upload failed."
+            );
+          }
         }}
       />
 

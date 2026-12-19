@@ -7,6 +7,7 @@ import { CATEGORIES, type CategorySlug } from "@/data/categories";
 import { RuledHeading } from "@/components/shared/RuledHeading";
 import { cardTitle, dottedGridRules } from "@/components/home/sectionParts";
 import { cn } from "@/lib/utils";
+import { EmptySection } from "@/components/shared/EmptySection";
 import { headlineSerif as serif } from "@/lib/fonts";
 
 /** How many headlines the grid shows: 4 columns x 4 rows on desktop. */
@@ -38,8 +39,6 @@ export function LatestArticlesSection({
       .filter((article) => article.categorySlug === selectedFilter)
       .slice(0, LATEST_COUNT);
   }, [selectedFilter, defaultArticles, allArticles]);
-
-  if (visibleArticles.length === 0) return null;
 
   return (
     <section
@@ -81,6 +80,15 @@ export function LatestArticlesSection({
       </div>
 
       {/* Text-only headline grid: 4 columns x 4 rows, dotted rules */}
+      {visibleArticles.length === 0 ? (
+        <EmptySection
+          message={
+            selectedFilter === "all"
+              ? "No articles yet. The latest stories will appear here."
+              : "No articles in this category yet."
+          }
+        />
+      ) : (
       <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         {visibleArticles.map((article, i) => {
           const rules = dottedGridRules(i, visibleArticles.length, 4);
@@ -105,6 +113,7 @@ export function LatestArticlesSection({
           );
         })}
       </ol>
+      )}
     </section>
   );
 }

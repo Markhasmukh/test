@@ -27,15 +27,22 @@ function hashKey(bucket: string, ip: string): string {
 
 /* ---------- in-memory fallback (per process) ---------- */
 
+const MAX_MEMORY_ENTRIES = 1000;
 const memory = new Map<string, { count: number; resetAt: number }>();
 
 function memoryHit(key: string, windowMs: number): number {
   const now = Date.now();
-  if (memory.size > 5000) {
+  if (!memory.has(key) && memory.size >= MAX_MEMORY_ENTRIES) {
     for (const [k, entry] of memory) if (entry.resetAt <= now) memory.delete(k);
+    while (memory.size >= MAX_MEMORY_ENTRIES) {
+      const oldest = memory.keys().next().value;
+      if (oldest === undefined) break;
+      memory.delete(oldest);
+    }
   }
   const entry = memory.get(key);
   if (!entry || entry.resetAt <= now) {
+    memory.delete(key);
     memory.set(key, { count: 1, resetAt: now + windowMs });
     return 1;
   }
